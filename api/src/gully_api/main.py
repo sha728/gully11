@@ -1,13 +1,17 @@
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+import logging
+
+import psycopg
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import compare, players, venues
 from .xi import router as xi_router
 from .auction import router as auction_router
 from .season import router as season_router
-from .db import apply_app_schema, close_pool, open_pool
+from .db import apply_app_schema, check_pool, close_pool, open_pool
 from .settings import settings
 
 
@@ -29,6 +33,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def retry_on_lost_database(request: Request, call_next):
+    """A read that fails because the database connection dropped (the hosted
+    database waking from sleep) is tried once more on a fresh connection. Writes
+    aren't retried: they might have half-happened."""
+    try:
+        return await call_next(request)
+    except psycopg.OperationalError as e:
+        if request.method not in ("GET", "HEAD"):
+            raise
+        logging.getLogger(__name__).warning("database connection lost, retrying %s: %s", request.url.path, e)
+        await run_in_threadpool(check_pool)
+        return await call_next(request)
+
 
 v1 = APIRouter(prefix="/api/v1")
 

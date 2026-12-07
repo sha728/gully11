@@ -20,6 +20,10 @@ def _configure(conn) -> None:
 
 
 def open_pool() -> None:
+    """The hosted database (Neon's free plan) suspends after a few idle minutes and
+    drops its connections. So: test each connection before lending it out (a dead
+    one is replaced, not handed to a request), retire idle ones before the server
+    would drop them, and keep the TCP link alive in between."""
     global _pool
     _pool = ConnectionPool(
         settings.database_url,
@@ -27,8 +31,17 @@ def open_pool() -> None:
         min_size=1,
         max_size=10,
         configure=_configure,
-        kwargs={"row_factory": dict_row},
+        check=ConnectionPool.check_connection,
+        max_idle=240,
+        kwargs={"row_factory": dict_row, "keepalives": 1, "keepalives_idle": 30,
+                "keepalives_interval": 10, "keepalives_count": 3},
     )
+
+
+def check_pool() -> None:
+    """Drop any broken connections now (after a request hit one)."""
+    if _pool is not None:
+        _pool.check()
 
 
 def close_pool() -> None:

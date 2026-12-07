@@ -3,13 +3,15 @@ pass, start, live state)."""
 
 from __future__ import annotations
 
+import asyncio
+import pickle
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket
 from pydantic import BaseModel, Field
 
 from ..db import connection, get_conn
-from .live import ROOMS, save_room
+from .live import ROOMS
 from .mini import build_mini
 from .pool import RULES, build_pool
 from .room import AuctionError, Room, room_code
@@ -47,14 +49,16 @@ def create_room(req: NewRoom, conn=Depends(get_conn)) -> dict[str, Any]:
                     replay=replay)
     except AuctionError as e:
         raise HTTPException(422, str(e)) from e
-    ROOMS.add(room, save_room(connection))
+    ROOMS.add(room)
+    if ROOMS.store is not None:
+        ROOMS.store.write(code, pickle.dumps(room))     # survives a restart even before it starts
     me = room.by_token(room.host_token)
     return {"code": code, "token": room.host_token, "franchise": me.id}
 
 
 @router.post("/rooms/{code}/join")
 async def join_room(code: str, req: Join) -> dict[str, Any]:
-    live = ROOMS.get(code)
+    live = await ROOMS.find(code)
     if live is None:
         raise HTTPException(404, "No room with that code. Check it, or it may have ended.")
     if live.room.phase != "lobby":
@@ -65,18 +69,24 @@ async def join_room(code: str, req: Join) -> dict[str, Any]:
         except AuctionError as e:
             raise HTTPException(409, str(e)) from e
     await live.broadcast()
+    await live.persist()
     return {"code": live.room.code, "token": f.token, "franchise": f.id}
 
 
+def _finished(code: str) -> dict | None:
+    with connection() as conn:
+        return conn.execute("SELECT code, mode, teams, result, ended_at FROM auction_rooms WHERE code = %s",
+                            (code.upper(),)).fetchone()
+
+
 @router.get("/rooms/{code}")
-def get_room(code: str, conn=Depends(get_conn)) -> dict[str, Any]:
+async def get_room(code: str) -> dict[str, Any]:
     """A live room's state, or a finished auction's result."""
-    live = ROOMS.get(code)
+    live = await ROOMS.find(code)
     if live is not None:
         return {"live": True, **live.room.view(),
                 **({"result": live.room.summary()} if live.room.phase == "ended" else {})}
-    row = conn.execute("SELECT code, mode, teams, result, ended_at FROM auction_rooms WHERE code = %s",
-                       (code.upper(),)).fetchone()
+    row = await asyncio.to_thread(_finished, code)
     if row is None:
         raise HTTPException(404, "No room with that code.")
     return {"live": False, "code": row["code"], "mode": row["mode"], "phase": "ended", "result": row["result"]}
@@ -84,7 +94,7 @@ def get_room(code: str, conn=Depends(get_conn)) -> dict[str, Any]:
 
 @router.websocket("/ws/rooms/{code}")
 async def room_socket(ws: WebSocket, code: str, token: str | None = None) -> None:
-    live = ROOMS.get(code)
+    live = await ROOMS.find(code)
     if live is None:
         await ws.accept()
         await ws.close(code=4404, reason="No room with that code.")

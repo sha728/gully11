@@ -11,7 +11,8 @@ from . import compare, players, venues
 from .xi import router as xi_router
 from .auction import router as auction_router
 from .season import router as season_router
-from .db import apply_app_schema, check_pool, close_pool, open_pool
+from .auction.live import ROOMS, Store
+from .db import apply_app_schema, check_pool, close_pool, connection, open_pool
 from .settings import settings
 
 
@@ -19,9 +20,15 @@ from .settings import settings
 async def lifespan(app: FastAPI):
     open_pool()
     apply_app_schema()
+    ROOMS.store = Store(connection)        # running auctions survive a restart
+    try:
+        await run_in_threadpool(ROOMS.store.prune)
+    except Exception as e:  # pragma: no cover - startup without a database
+        logging.getLogger(__name__).warning("old auction snapshots not pruned: %s", e)
     try:
         yield
     finally:
+        await ROOMS.save_all()             # a deploy or sleep: keep where every room was
         close_pool()
 
 

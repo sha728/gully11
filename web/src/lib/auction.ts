@@ -179,6 +179,18 @@ export function useRoom(code: string, token: string | null, enabled: boolean) {
     return () => { stop = true; clearTimeout(timer); ws.current?.close(); };
   }, [code, token, enabled]);
 
+  // The API's free host puts it to sleep after 15 minutes without a web request,
+  // and messages on an open WebSocket may not count. A long auction would then
+  // stall (the room is brought back from its last save, but everyone waits for
+  // the server to wake). A light request every few minutes keeps it up while the
+  // auction is still on.
+  const ended = state?.phase === "ended";
+  useEffect(() => {
+    if (!enabled || ended) return;
+    const id = setInterval(() => { fetch(`${API_URL}/health`, { cache: "no-store" }).catch(() => {}); }, 4 * 60_000);
+    return () => clearInterval(id);
+  }, [enabled, ended]);
+
   const send = useCallback((msg: object) => {
     setError(null);
     if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(msg));

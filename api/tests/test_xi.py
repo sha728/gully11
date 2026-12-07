@@ -223,7 +223,17 @@ def test_captain_the_series_over_by_over(client):
     assert s["status"] == "done"
     live_one = s["match"]["commentary"]
     assert client.get(f"{base}/2").json()["status"] == "bowl"
-    # Playing the series keeps your choices; after that the draft is closed.
+    # Playing the series keeps your choices; after that the draft is closed. (Clear
+    # any copy saved by an earlier run, made with an older engine, first.)
+    import psycopg
+
+    from gully_api.settings import settings
+    with psycopg.connect(settings.database_url, autocommit=True) as c:
+        slugs = [r[0] for r in c.execute("SELECT slug FROM xi_challenges WHERE format = 'IPL' AND seed = 4242").fetchall()]
+        c.execute("DELETE FROM sim_results WHERE context = 'xi' AND ref = ANY(%s)", (slugs,))
+        c.execute("DELETE FROM xi_daily_entries WHERE slug = ANY(%s)", (slugs,))
+        c.execute("UPDATE xi_drafts SET challenge = NULL WHERE challenge = ANY(%s) AND id <> %s", (slugs, d["id"]))
+        c.execute("DELETE FROM xi_challenges WHERE slug = ANY(%s)", (slugs,))
     a = client.post(f"{X}/drafts/{d['id']}/play").json()
     assert client.get(f"{X}/challenge/{a['slug']}/match/1").json()["commentary"] == live_one
     assert client.get(f"{base}/1").status_code == 409

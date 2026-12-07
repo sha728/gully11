@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+import anyio.from_thread
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ..auction.live import ROOMS
 from ..db import get_conn
 from ..sim.awards import with_award
 from . import service as S
@@ -46,6 +48,12 @@ def _room(conn, code: str) -> dict:
     try:
         return S.load_room(conn, code)
     except LookupError as e:
+        # Finished in the browser but never saved (the server restarted at the end)?
+        # Bring the room back from its snapshot, which saves it if it's over.
+        live = anyio.from_thread.run(ROOMS.find, code)
+        if live is not None and live.saved:
+            conn.rollback()
+            return S.load_room(conn, code)
         raise HTTPException(404, str(e)) from e
 
 

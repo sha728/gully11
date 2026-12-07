@@ -53,6 +53,15 @@ CREATE TABLE IF NOT EXISTS auction_rooms (
 -- franchise, so the season after an auction knows whose squad is whose.
 ALTER TABLE auction_rooms ADD COLUMN IF NOT EXISTS seats jsonb;
 
+-- A running auction room, saved as it goes, so an API restart (a deploy, or the
+-- host putting an idle server to sleep) doesn't lose it: the room is brought back
+-- from here on the next request for it. Deleted once the auction is saved above.
+CREATE TABLE IF NOT EXISTS auction_live (
+    code        text PRIMARY KEY,
+    state       bytea NOT NULL,             -- the pickled auction.room.Room (written only by the API)
+    saved_at    timestamptz NOT NULL DEFAULT now()
+);
+
 -- The season a finished auction's squads play: lineups while it's being set up,
 -- then the result (table, playoffs, caps, match summaries). Full matches live in
 -- sim_results with context 'season' and ref = room code.

@@ -146,9 +146,14 @@ def auto(players: dict[str, dict]) -> tuple[list[str], str | None]:
 
 def auto_subs(players: dict[str, dict], xi: list[str]) -> list[str]:
     """Five substitutes for the engine to choose its Impact Player from: the best
-    bench bowlers and batters (three and two, as far as the bench allows)."""
+    bench bowlers and batters (three and two, as far as the bench allows), only
+    players who are allowed to come on."""
     _normalise(players)
     bench = [p for p in players.values() if p["id"] not in xi]
+    # With four overseas players in the XI the Impact Player must be Indian, so an
+    # overseas sub could never come on: name only those who can.
+    if sum(players[i]["overseas"] for i in xi if i in players) >= MAX_OVERSEAS:
+        bench = [p for p in bench if not p["overseas"]]
     bowlers = sorted((p for p in bench if p["role"] in WICKET_ROLES), key=lambda p: -p["bowl_rank"])
     batters = sorted((p for p in bench if p["role"] not in ("BOWL",)), key=lambda p: -p["bat_rank"])
     out: list[str] = []

@@ -101,7 +101,7 @@ export function BowlerPicker({ options, suggested, over, batting, score, busy, e
   const regular = options.filter((o) => o.regular);
   const others = options.filter((o) => !o.regular);
   const button = (o: BowlOption) => (
-    <button key={o.id} type="button" disabled={busy !== null} onClick={() => onChoose(o.id)}
+    <button key={o.id} type="button" disabled={busy !== null} onClick={() => onChoose(o.id)} data-sound="pick"
       className={cn("flex flex-col gap-1 border bg-card p-3 text-left transition-colors hover:border-signal hover:bg-muted disabled:opacity-60",
         o.id === suggested && "border-signal/60")}>
       <span className="flex items-center gap-2">

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { fmt, ROLE_LABEL } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAPTAIN_FORMATS, captainText, isOverseas, KEEPER_SLOT, XI_COPY, xiApi, type Challenge, type DraftCandidate, type DraftView, type LineupSlot, type XIFormat, rememberDaily } from "@/lib/xi";
+import { play as playSound, reel } from "@/lib/sound";
 
 const MAX_OVERSEAS = 4;
 const ROLL_MS = 1100;
@@ -70,9 +71,11 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
     if (!reduced) {
       setRolling(label());
       timer = setInterval(() => setRolling(label()), 70);
+      reel(ROLL_MS);
     }
     try {
       const [next] = await Promise.all([xiApi.spin(d.id), reduced ? null : sleep(ROLL_MS)]);
+      playSound("land");
       setD(next);
       setView(next.revealed - 1);
     } catch (e) {
@@ -247,7 +250,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                 </div>
               </div>
               {d.revealed < d.total && (
-                <Button size="lg" onClick={spin} disabled={!d.can_spin || busy}
+                <Button size="lg" onClick={spin} disabled={!d.can_spin || busy} data-sound="none"
                   title={d.waiting ? "Pick a player from your last spin first" : undefined}
                   className="h-12 w-full px-6 font-mono uppercase sm:w-auto">
                   <SpinnerGapIcon className={cn(rolling && "animate-spin")} weight="bold" />
@@ -324,7 +327,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                           <td className="px-1 sm:px-2 text-right">{fmt(c.wickets)}</td>
                           <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bowl_econ, 2)}</td>
                           <td className="px-1 sm:px-2 py-1.5 text-right">
-                            <Button size="sm" variant={mine ? "default" : "outline"} disabled={!!c.why || mine || busy}
+                            <Button size="sm" variant={mine ? "default" : "outline"} disabled={!!c.why || mine || busy} data-sound="pick"
                               title={c.why ?? (mine ? undefined : `Bats at ${lands}`)}
                               onClick={() => pick(c, shown.spin)} className="font-mono text-[11px] uppercase">
                               {mine ? <><CheckIcon />{shown.pick!.slot}</> : c.why ? "—" : "Pick"}

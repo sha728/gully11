@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Big_Shoulders, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { SearchPaletteProvider } from "@/components/search-palette";
 import { SiteHeader, Wordmark } from "@/components/site-header";
+import { SoundEffects } from "@/components/sound-effects";
 import { themeScript } from "@/components/theme-toggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh">
+        <SoundEffects />
         <TooltipProvider delayDuration={150}>
           <SearchPaletteProvider>
             <SiteHeader />

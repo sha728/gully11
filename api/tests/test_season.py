@@ -263,3 +263,14 @@ def test_season_waits_for_a_captains_bowling_change():
         names = {o["id"]: o["name"] for o in mine["options"]}
         bowled = {e["bowler"] for e in m["commentary"] if e["inns"] == inns and e["ball"].startswith(f"{over}.")}
         assert bowled == {names[pick]}
+
+
+def test_auto_subs_skip_overseas_players_who_could_never_come_on():
+    players = squad()
+    os_ids = [p for p in players if players[p]["overseas"]]
+    others = [p for p in players if not players[p]["overseas"]]
+    four_os = os_ids[:4] + others[:7]
+    subs = lineup.auto_subs(players, four_os)
+    assert subs and not any(players[s]["overseas"] for s in subs)
+    three_os = os_ids[:3] + others[:8]
+    assert any(players[s]["overseas"] for s in lineup.auto_subs(players, three_os))   # allowed then

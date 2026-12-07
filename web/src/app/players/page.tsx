@@ -48,7 +48,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: SP }
       />
 
       {/* Plain GET form: no JavaScript needed, every filter lives in the URL. */}
-      <form action="/players" className="mb-6 grid gap-3 border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
+      <form action="/players" className="mb-6 grid grid-cols-1 gap-3 border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
         <label className="grid gap-1.5">
           <span className="label">Name</span>
           <Input name="q" defaultValue={q} placeholder="Any" className="h-10" />

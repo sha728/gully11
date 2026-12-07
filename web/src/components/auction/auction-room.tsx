@@ -86,7 +86,7 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
         <div className="seam mt-5" aria-hidden />
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr]">
         <section className="space-y-3">
           <div className="flex items-baseline justify-between gap-3">
             <div className="label">Franchises</div>
@@ -202,7 +202,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
   }, [reason, lot.next, send, me, leading, passed]);
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-6">
         {/* the lot */}
         <div className="bg-[oklch(0.17_0.01_150)] text-[oklch(0.93_0.012_85)]">
@@ -210,7 +210,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
             <span>{lot.set_label}</span>
             <span>{s.accelerated ? "Accelerated round · " : ""}Player {s.round.n} of {s.round.of} · room {s.code}</span>
           </div>
-          <div className="grid gap-px bg-white/10 md:grid-cols-[1.3fr_1fr]">
+          <div className="grid grid-cols-1 gap-px bg-white/10 md:grid-cols-[1.3fr_1fr]">
             <div className="bg-[oklch(0.17_0.01_150)] p-5">
               <div className="flex flex-wrap gap-1.5">
                 <Badge variant="outline" className="border-white/30 font-mono text-[10px] text-inherit">{ROLE_LABEL[p.role]}{p.spinner ? " · spin" : ""}</Badge>
@@ -275,7 +275,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
           <p className="text-sm text-muted-foreground">You&apos;re watching this auction.</p>
         )}
 
-        <div className="grid gap-8 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           <section className="space-y-2">
             <div className="label">Bidding</div>
             <ol className="divide-y border-y font-mono text-xs">
@@ -433,7 +433,7 @@ function Ended({ code, summary, you, min = 18 }: { code: string; summary: Summar
       {summary.best_value.length > 0 && (
         <section className="space-y-2">
           <div className="label">Best value buys (fair price minus what was paid)</div>
-          <ul className="grid gap-px border bg-border sm:grid-cols-5">
+          <ul className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-5">
             {summary.best_value.map((e) => (
               <li key={e.player} className="bg-card p-3 text-xs">
                 <div className="truncate font-semibold">{e.name}</div>
@@ -445,7 +445,7 @@ function Ended({ code, summary, you, min = 18 }: { code: string; summary: Summar
         </section>
       )}
 
-      <div className="grid gap-px border bg-border md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-px border bg-border md:grid-cols-2 xl:grid-cols-3">
         {order.map((f) => <SquadCard key={f.id} f={f} you={f.id === you} />)}
       </div>
       <BackLink />

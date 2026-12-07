@@ -25,7 +25,7 @@ export default function XIPage() {
         sub="Draft across eras: 1990s Pakistan for one slot, 2010s Australia for the next. Legends from before 2001 come from their career records."
       />
 
-      <ol className="grid gap-px border-y bg-border sm:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-px border-y bg-border sm:grid-cols-3">
         {STEPS.map(([t, d], i) => (
           <li key={t} className="bg-background py-5 pr-4 sm:px-5 sm:first:pl-0">
             <div className="font-display text-5xl leading-none font-black text-signal tnum">{i + 1}</div>
@@ -36,7 +36,7 @@ export default function XIPage() {
       </ol>
 
       <Section n={1} title="Pick a format">
-        <div className="grid gap-px border bg-border md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-px border bg-border md:grid-cols-2">
           {XI_FORMATS.map((f) => (
             <div key={f} className="flex flex-col justify-between gap-6 bg-card p-6">
               <div>

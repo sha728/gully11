@@ -117,7 +117,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         <>
           <Scoreboard items={board} />
 
-          <div className="grid gap-12 lg:grid-cols-[1.7fr_1fr]">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.7fr_1fr]">
             <Section n={1} title="Season by season" aside={FORMAT_LABEL[format!]}>
               {seasons.length > 1 ? (
                 <SeasonChart showBowling={bowls} initial={bowlerFirst ? "bowl" : "bat"}
@@ -146,7 +146,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           </div>
 
           {phases.length > 0 && (
-            <div className="grid gap-12 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
               {(bowlerFirst ? (["bowl", "bat"] as const) : (["bat", "bowl"] as const)).map((role, k) => {
                 const rows = phases.filter((p) => p.role === role);
                 if (!rows.length || (role === "bowl" && !bowls) || (role === "bat" && !bats)) return null;
@@ -187,7 +187,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           )}
 
           {(batVenues.length > 0 || bowlVenues.length > 0) && (
-            <div className="grid gap-12 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
               {bats && batVenues.length > 0 && (
                 <Section n={5} title="Best grounds · bat" aside="3+ innings">
                   <VenueTable rows={batVenues} cols={["Inns", "Runs", "Avg", "SR"]} hot={1}

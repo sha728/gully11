@@ -131,11 +131,11 @@ export function BowlerPicker({ options, suggested, over, batting, score, busy, e
           </Button>
         </div>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{regular.map(button)}</div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{regular.map(button)}</div>
       {others.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer font-mono text-xs text-muted-foreground uppercase">Part-timers ({others.length})</summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{others.map(button)}</div>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{others.map(button)}</div>
         </details>
       )}
       <p className="font-mono text-[11px] text-muted-foreground">

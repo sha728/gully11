@@ -63,7 +63,7 @@ function PlayerSlot({ label, tone, value, onChange }: {
       </Popover>
       {value && (
         <button type="button" onClick={() => onChange(null)}
-          className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">
+          className="tap mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">
           <XIcon className="size-3" />clear
         </button>
       )}
@@ -92,7 +92,7 @@ export function ComparePicker({ a, b, format, from, to }: {
   }
 
   return (
-    <div className="grid gap-5 border bg-card p-4 sm:p-5 lg:grid-cols-[1fr_auto_1fr_auto] lg:items-start">
+    <div className="grid grid-cols-1 gap-5 border bg-card p-4 sm:p-5 lg:grid-cols-[1fr_auto_1fr_auto] lg:items-start">
       <PlayerSlot label="Player A" tone="a" value={a} onChange={(p) => push({ a: p })} />
       <div className="hidden self-center pt-5 font-display text-3xl font-extrabold text-muted-foreground lg:block">VS</div>
       <PlayerSlot label="Player B" tone="b" value={b} onChange={(p) => push({ b: p })} />

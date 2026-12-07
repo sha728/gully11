@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from ..db import get_conn
 from ..sim import captaincy
-from ..sim.awards import player_of_series, with_award
+from ..sim.awards import player_of_match, player_of_series, series_stats
 from ..sim.rates import load_env
 from . import service
 from .draft import Draft, reel
@@ -302,14 +302,22 @@ def challenge(slug: str, conn=Depends(get_conn)) -> dict[str, Any]:
         row["captain"] = row["picks"].get("captain")
         row["picks"], row["slots"] = row["picks"]["ids"], row["picks"]["slots"]
     row["captains"] = (row["result"] or {}).get("captains")
-    if row["result"] is not None and "player_of_series" not in row["result"]:
-        # Played before awards existed: work them out from the saved matches.
-        full = [with_award(r["match_json"]) for r in conn.execute(
+    result = row["result"]
+    if result is not None and "stats" not in result:
+        # Saved before series stats existed: work them out from the saved matches
+        # once and keep them. The awards are worked out again too, since older ones
+        # merged a player who turned out for both sides.
+        full = [r["match_json"] for r in conn.execute(
             "SELECT match_json FROM sim_results WHERE context = 'xi' AND ref = %s ORDER BY match_no", (slug,))]
         if full:
-            row["result"]["player_of_series"] = player_of_series(full, load_env(full[0]["env"]).is_test)
+            is_test = load_env(full[0]["env"]).is_test
             for m, f in zip(row["matches"] or [], full):
-                m["player_of_match"] = f["player_of_match"]
+                m["player_of_match"] = player_of_match(f, is_test)
+            result["player_of_series"] = player_of_series(full, is_test)
+            result["stats"] = series_stats(full)
+            conn.execute("UPDATE xi_challenges SET result = %s, matches = %s WHERE slug = %s",
+                         (Jsonb(result), Jsonb(row["matches"]), slug))
+            conn.commit()
     return row
 
 
@@ -320,7 +328,11 @@ def challenge_match(slug: str, n: int, conn=Depends(get_conn)) -> dict[str, Any]
                        (slug, n)).fetchone()
     if row is None:
         raise HTTPException(404, "Match not found")
-    return with_award(row["match_json"])
+    # Worked out on every read (it's quick) so older matches, whose saved award could
+    # merge a player picked by both sides, agree with the series page.
+    m = row["match_json"]
+    m["player_of_match"] = player_of_match(m, load_env(m["env"]).is_test)
+    return m
 
 
 # ------------------------------------------------------------------ daily leaderboard

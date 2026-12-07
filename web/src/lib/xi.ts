@@ -141,6 +141,21 @@ export interface SeriesResult {
   tied: number;
   verdict: string;
   player_of_series?: Award | null;   // missing on series played before awards existed
+  stats?: SeriesStats;               // filled in for older series when they're opened
+}
+
+/** The series' leading run-scorers and wicket-takers, both sides. */
+export interface SeriesStats {
+  batting: {
+    id: string; name: string; team: string; matches: number; innings: number; not_out: number;
+    runs: number; balls: number; fours: number; sixes: number; high: string;
+    fifties: number; hundreds: number; average: number | null; strike_rate: number | null;
+  }[];
+  bowling: {
+    id: string; name: string; team: string; matches: number; overs: string; balls: number;
+    runs: number; wickets: number; maidens: number; best: string; five_fors: number;
+    average: number | null; economy: number; strike_rate: number | null;
+  }[];
 }
 
 export interface Challenge {

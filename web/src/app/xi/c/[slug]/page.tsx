@@ -6,6 +6,7 @@ import { Scoreboard, Section } from "@/components/blocks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DailyRank } from "@/components/xi/daily-rank";
+import { SeriesStats } from "@/components/xi/series-stats";
 import { ShareBox } from "@/components/xi/share-box";
 import { fmt, NotFound, ROLE_LABEL } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -106,8 +107,14 @@ export default async function SeriesPage({ params, searchParams }: Props) {
         </div>
       </Section>
 
+      {r.stats && (r.stats.batting.length > 0 || r.stats.bowling.length > 0) && (
+        <Section n={2} title="Top performers" aside="both sides · whole series">
+          <SeriesStats stats={r.stats} opponent={c.opponent.replace(/^(Test|ODI|T20I|IPL) /, "").replace(/^All-time /, "")} />
+        </Section>
+      )}
+
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.3fr_1fr]">
-        <Section n={2} title="Your XI" aside="batting order · C = captain">
+        <Section n={r.stats ? 3 : 2} title="Your XI" aside="batting order · C = captain">
           <ol className="divide-y border-y">
             {c.xi.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2.5">
@@ -133,7 +140,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
           {c.captains && <Captains mine={c.captains.mine} them={c.captains.them} opponent={c.opponent} />}
         </Section>
 
-        <Section n={3} title="Challenge a friend">
+        <Section n={r.stats ? 4 : 3} title="Challenge a friend">
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               Send this link. They get exactly the same eleven spins and try to top <b className="text-foreground">{r.verdict.toLowerCase()}</b>.

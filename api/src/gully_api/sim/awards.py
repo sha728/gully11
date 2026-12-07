@@ -26,9 +26,10 @@ def _balls(overs: str) -> int:
     return int(o) * 6 + int(b or 0)
 
 
-def impact(match: dict, is_test: bool) -> dict[str, dict]:
-    """player id -> {"id", "name", "team", "score", runs/balls/out and wickets/conceded/balls bowled}
-    for one match record (``MatchResult.to_dict()``). Super overs don't count."""
+def impact(match: dict, is_test: bool) -> dict[tuple[str, str], dict]:
+    """(team, player id) -> {"id", "name", "team", "score", runs/balls/out and wickets/conceded/
+    balls bowled} for one match record (``MatchResult.to_dict()``). Super overs don't count.
+    Keyed by team too because an XI Builder draft can pick a player the opponent also fields."""
     inns = match["innings"]
     runs = sum(i["runs"] for i in inns)
     balls = sum(_balls(i["overs"]) for i in inns)
@@ -40,7 +41,7 @@ def impact(match: dict, is_test: bool) -> dict[str, dict]:
     out: dict[str, dict] = {}
 
     def player(pid: str, name: str, team: str) -> dict:
-        return out.setdefault(pid, {"id": pid, "name": name, "team": team, "score": 0.0,
+        return out.setdefault((team, pid), {"id": pid, "name": name, "team": team, "score": 0.0,
                                     "runs": 0, "balls": 0, "innings": 0, "not_out": 0,
                                     "wickets": 0, "conceded": 0, "bowled": 0})
 
@@ -99,10 +100,10 @@ def player_of_match(match: dict, is_test: bool) -> dict | None:
 
 def player_of_series(matches: list[dict], is_test: bool) -> dict | None:
     """The most impact summed over every match of a series."""
-    total: dict[str, dict] = {}
+    total: dict[tuple[str, str], dict] = {}
     for m in matches:
-        for pid, p in impact(m, is_test).items():
-            t = total.setdefault(pid, {**p, "score": 0.0, "runs": 0, "balls": 0, "innings": 0, "not_out": 0,
+        for key, p in impact(m, is_test).items():
+            t = total.setdefault(key, {**p, "score": 0.0, "runs": 0, "balls": 0, "innings": 0, "not_out": 0,
                                        "wickets": 0, "conceded": 0, "bowled": 0, "matches": 0})
             for k in ("score", "runs", "balls", "innings", "not_out", "wickets", "conceded", "bowled"):
                 t[k] += p[k]
@@ -115,6 +116,78 @@ def player_of_series(matches: list[dict], is_test: bool) -> dict | None:
     return {"id": best["id"], "name": best["name"], "team": best["team"], "score": round(best["score"], 1),
             "matches": best["matches"], "runs": best["runs"], "wickets": best["wickets"],
             "figures": " and ".join(x for x in (runs, wkts) if x) or "–"}
+
+
+def series_stats(matches: list[dict], top: int = 5) -> dict:
+    """The series' leading run-scorers and wicket-takers, both sides, from the
+    scorecards (super overs don't count).
+
+    Batting: most runs, then strike rate. Bowling: most wickets, then fewer runs
+    conceded. Averages are None when there's nothing to divide by (never out,
+    no wickets)."""
+    bat: dict[tuple[str, str], dict] = {}
+    bowl: dict[tuple[str, str], dict] = {}
+    for m in matches:
+        seen: set[tuple[str, str]] = set()
+        for inn in m["innings"]:
+            for b in inn["batting_card"]:
+                if not b["how_out"]:
+                    continue                                   # did not bat
+                key = (inn["batting"], b["id"])   # the same player can turn out for both sides
+                p = bat.setdefault(key, {"id": b["id"], "name": b["name"], "team": inn["batting"],
+                                             "matches": 0, "innings": 0, "not_out": 0, "runs": 0,
+                                             "balls": 0, "fours": 0, "sixes": 0, "high": (0, False),
+                                             "fifties": 0, "hundreds": 0})
+                if key not in seen:
+                    p["matches"] += 1
+                    seen.add(key)
+                out = b["how_out"] != "not out"
+                p["innings"] += 1
+                p["not_out"] += not out
+                p["runs"] += b["runs"]
+                p["balls"] += b["balls"]
+                p["fours"] += b.get("fours", 0)
+                p["sixes"] += b.get("sixes", 0)
+                if b["runs"] >= 100:
+                    p["hundreds"] += 1
+                elif b["runs"] >= 50:
+                    p["fifties"] += 1
+                p["high"] = max(p["high"], (b["runs"], not out))   # (runs, not out): 50* beats 50
+        seen = set()
+        for inn in m["innings"]:
+            for b in inn["bowling_card"]:
+                key = (inn["bowling"], b["id"])
+                p = bowl.setdefault(key, {"id": b["id"], "name": b["name"], "team": inn["bowling"],
+                                              "matches": 0, "balls": 0, "runs": 0, "wickets": 0,
+                                              "maidens": 0, "best": None, "five_fors": 0})
+                if key not in seen:
+                    p["matches"] += 1
+                    seen.add(key)
+                p["balls"] += _balls(b["overs"])
+                p["runs"] += b["runs"]
+                p["wickets"] += b["wickets"]
+                p["maidens"] += b.get("maidens", 0)
+                p["five_fors"] += b["wickets"] >= 5
+                # Best figures: most wickets, then fewest runs.
+                if p["best"] is None or (b["wickets"], -b["runs"]) > (p["best"][0], -p["best"][1]):
+                    p["best"] = (b["wickets"], b["runs"])
+
+    batting = []
+    for p in sorted(bat.values(), key=lambda p: (-p["runs"], -(p["runs"] / p["balls"] if p["balls"] else 0), p["id"]))[:top]:
+        outs = p["innings"] - p["not_out"]
+        batting.append({**p, "high": f"{p['high'][0]}{'*' if p['high'][1] else ''}",
+                        "average": round(p["runs"] / outs, 2) if outs else None,
+                        "strike_rate": round(100 * p["runs"] / p["balls"], 1) if p["balls"] else None})
+    bowling = []
+    for p in sorted((p for p in bowl.values() if p["balls"]),
+                    key=lambda p: (-p["wickets"], p["runs"], p["id"]))[:top]:
+        bowling.append({**{k: v for k, v in p.items() if k != "best"},
+                        "overs": f"{p['balls'] // 6}.{p['balls'] % 6}" if p["balls"] % 6 else str(p["balls"] // 6),
+                        "best": f"{p['best'][0]}/{p['best'][1]}",
+                        "average": round(p["runs"] / p["wickets"], 2) if p["wickets"] else None,
+                        "economy": round(6 * p["runs"] / p["balls"], 2),
+                        "strike_rate": round(p["balls"] / p["wickets"], 1) if p["wickets"] else None})
+    return {"batting": batting, "bowling": bowling}
 
 
 def with_award(match: dict) -> dict:

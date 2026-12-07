@@ -1,7 +1,7 @@
 """Player of the match and of the series (sim/awards.py)."""
 
 from gully_api.sim import Team, from_phase_rows, load_env, simulate_match
-from gully_api.sim.awards import impact, player_of_match, player_of_series
+from gully_api.sim.awards import impact, player_of_match, player_of_series, series_stats
 
 ROLES = ["BAT", "BAT", "WK", "BAT", "BAT", "AR", "AR", "BOWL", "BOWL", "BOWL", "BOWL"]
 
@@ -43,7 +43,7 @@ def test_outstanding_effort_in_defeat_can_still_win_it():
 def test_losing_side_is_discounted():
     m = match("A", [bat("a1", "X", 50, 40)], [], [bat("b1", "Y", 50, 40)], [])
     s = impact(m, is_test=False)
-    assert s["b1"]["score"] < s["a1"]["score"]
+    assert s[("B", "b1")]["score"] < s[("A", "a1")]["score"]
 
 
 def test_all_round_figures_and_wickets_count():
@@ -72,3 +72,52 @@ def test_test_match_award():
     b = Team("B", [from_phase_rows({"id": f"B{i}", "name": f"B {i}", "role": r}, [], env) for i, r in enumerate(ROLES)])
     d = simulate_test(a, b, env, 3, commentary=False).to_dict()
     assert d["player_of_match"]["id"].startswith(("A", "B"))
+
+
+def test_series_stats_add_up_across_matches():
+    m1 = match("A", [bat("a1", "Opener", 90, 50), bat("a2", "Two", 20, 25, "not out")],
+               [bowl("a9", "Bowler", "4", 30, 2)],
+               [bat("b1", "Rival", 40, 30)], [bowl("b9", "Quick", "4", 20, 3)])
+    m2 = match("B", [bat("a1", "Opener", 10, 12), bat("a2", "Two", 55, 30, "not out")],
+               [bowl("a9", "Bowler", "3.2", 25, 1)],
+               [bat("b1", "Rival", 101, 60)], [bowl("b9", "Quick", "4", 41, 3)])
+    s = series_stats([m1, m2])
+    top = s["batting"][0]
+    assert (top["name"], top["runs"], top["innings"], top["high"], top["hundreds"]) == ("Rival", 141, 2, "101", 1)
+    two = next(p for p in s["batting"] if p["id"] == "a2")
+    assert two["average"] is None and two["high"] == "55*" and two["fifties"] == 1   # never out
+    assert s["batting"][1]["id"] == "a1" and s["batting"][1]["average"] == 50.0
+    quick, bowler = s["bowling"]
+    assert (quick["wickets"], quick["best"], quick["overs"], quick["economy"]) == (6, "3/20", "8", 7.62)
+    assert (bowler["overs"], bowler["best"], bowler["matches"]) == ("7.2", "2/30", 2)
+
+
+def test_series_stats_from_simulated_matches():
+    env = load_env("IPL_recent")
+    a = Team("A", [from_phase_rows({"id": f"A{i}", "name": f"A {i}", "role": r}, [], env) for i, r in enumerate(ROLES)])
+    b = Team("B", [from_phase_rows({"id": f"B{i}", "name": f"B {i}", "role": r}, [], env) for i, r in enumerate(ROLES)])
+    results = [simulate_match(a, b, env, seed, commentary=False).to_dict() for seed in range(5)]
+    s = series_stats(results)
+    assert len(s["batting"]) == 5 and len(s["bowling"]) == 5
+    runs = [p["runs"] for p in s["batting"]]
+    assert runs == sorted(runs, reverse=True)
+    total = sum(b["runs"] for d in results for i in d["innings"] for b in i["batting_card"] if b["id"] == s["batting"][0]["id"])
+    assert total == s["batting"][0]["runs"]
+
+
+def test_series_stats_keep_a_player_on_both_sides_apart():
+    m = match("A", [bat("x", "Same Man", 30, 20)], [bowl("x", "Same Man", "4", 20, 1)],
+              [bat("x", "Same Man", 50, 40)], [bowl("x", "Same Man", "4", 35, 2)])
+    s = series_stats([m])
+    assert sorted((p["team"], p["runs"], p["innings"]) for p in s["batting"]) == [("A", 30, 1), ("B", 50, 1)]
+    assert sorted((p["team"], p["wickets"]) for p in s["bowling"]) == [("A", 1), ("B", 2)]
+
+
+def test_player_of_series_keeps_a_player_on_both_sides_apart():
+    # Both XIs field "x": each side's figures stay with that side.
+    m = match("A", [bat("x", "Same Man", 10, 12)], [bowl("x", "Same Man", "4", 40, 0)],
+              [bat("x", "Same Man", 95, 50)], [bowl("x", "Same Man", "4", 18, 4)])
+    s = impact(m, is_test=False)
+    assert s[("A", "x")]["runs"] == 10 and s[("B", "x")]["runs"] == 95
+    best = player_of_series([m, m], is_test=False)
+    assert best["team"] == "B" and best["runs"] == 190 and best["wickets"] == 8

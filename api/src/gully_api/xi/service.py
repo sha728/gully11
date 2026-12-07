@@ -19,7 +19,7 @@ from pathlib import Path
 
 from ..settings import settings
 from ..sim import captaincy
-from ..sim.awards import player_of_series
+from ..sim.awards import player_of_series, series_stats
 from ..sim import BowlerNeeded, Profile, Team, attach_matchups, from_legend, from_phase_rows, load_env, simulate_match, simulate_test
 
 FULL_MEMBERS = ["India", "Australia", "England", "South Africa", "New Zealand", "Pakistan",
@@ -463,7 +463,8 @@ def play_series(conn, fmt: str, seed: int, picks: list[str], slots: list[int],
         "captains": {"mine": lead(mine), "them": lead(them)},
         "xi": [{**r, "order": r["slot"]} for r in ordered],
         "result": {**tally, "verdict": verdict,
-                   "player_of_series": player_of_series(full, env.is_test)},
+                   "player_of_series": player_of_series(full, env.is_test),
+                   "stats": series_stats(full)},
         "matches": [_summary(d, i + 1) for i, d in enumerate(full)],
         "_full": full,
     }

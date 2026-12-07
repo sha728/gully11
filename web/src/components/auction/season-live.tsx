@@ -2,34 +2,67 @@
 
 import { ArrowLeftIcon, PlayIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Nothing } from "@/components/blocks";
 import { Button } from "@/components/ui/button";
 import { BowlerPicker } from "@/components/xi/captain-match";
 import { MatchStage } from "@/components/xi/match-viewer";
 import { loadSeat } from "@/lib/auction";
 import { ROLE_LABEL } from "@/lib/api";
-import { seasonApi, type ImpactOffer, type SeasonLive } from "@/lib/season";
+import { markWatched, seasonApi, type ImpactOffer, type SeasonLive } from "@/lib/season";
+import type { FullMatch } from "@/lib/xi";
 
-/** The season match waiting on a captain's bowling change. The franchise whose
- * over it is chooses here; everyone else watches it fill in. */
+/** The season match waiting on a captain's decision (a bowling change, or the
+ * Impact Player). The franchise whose call it is chooses here; everyone else
+ * watches it fill in. Once nothing in this match is left to decide, it plays on
+ * here to the last ball and the result, rather than jumping to "finished". */
 export function SeasonLiveMatch({ code }: { code: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [live, setLive] = useState<SeasonLive | null>(null);
+  // The match finished while this page was on it: the whole match, so the replay
+  // carries on from where it was; ``next`` = another match is waiting on a captain.
+  const [ended, setEnded] = useState<{ n: number; stage: string; match: FullMatch; next: boolean } | null>(null);
   const [finished, setFinished] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const current = useRef<SeasonLive | null>(null);
+  current.current = live;
+
+  const finish = useCallback(async (n: number, stage: string, next: boolean) => {
+    try {
+      const match = await seasonApi.match(code, n);
+      setEnded({ n, stage, match, next });
+      markWatched(code, n);
+    } catch {
+      setFinished(n);
+    }
+    setLive(null);
+  }, [code]);
 
   const load = useCallback(async (t: string | null) => {
     try {
-      setLive(await seasonApi.live(code, t));
+      const next = await seasonApi.live(code, t);
+      const was = current.current;
+      if (was && next.match !== was.match) {
+        // The match we were following ended and another is now waiting.
+        await finish(was.match, was.stage, true);
+        return;
+      }
+      setEnded(null);
+      setLive(next);
     } catch {
-      // Nothing waiting any more: the match is over (or never paused).
+      // Nothing waiting any more: the match we were following is over (or the
+      // page was opened with nothing paused).
+      const was = current.current;
+      if (was) {
+        await finish(was.match, was.stage, false);
+        return;
+      }
       const v = await seasonApi.get(code, t).catch(() => null);
       setFinished(v?.season?.matches.length ?? 0);
       setLive(null);
     }
-  }, [code]);
+  }, [code, finish]);
 
   useEffect(() => {
     const t = loadSeat(code)?.token ?? null;
@@ -37,7 +70,7 @@ export function SeasonLiveMatch({ code }: { code: string }) {
     load(t);
   }, [code, load]);
 
-  // Not your over: look again every few seconds while the other captain decides.
+  // Not your call: look again every few seconds while the other captain decides.
   useEffect(() => {
     if (!live || live.yours) return;
     const id = setInterval(() => load(token), 4000);
@@ -51,10 +84,7 @@ export function SeasonLiveMatch({ code }: { code: string }) {
     try {
       const v = await seasonApi.bowl(code, token, live.key, bowler, impactIn, impactOut);
       if (v.season?.live && v.season.live.match === live.match) await load(token);
-      else {
-        setFinished(live.match);
-        setLive(null);
-      }
+      else await finish(live.match, live.stage, !!v.season?.live);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send that choice.");
     } finally {
@@ -62,7 +92,7 @@ export function SeasonLiveMatch({ code }: { code: string }) {
     }
   }
 
-  if (finished !== null) {
+  if (finished !== null && !ended) {
     return (
       <div className="space-y-6">
         <Link href={`/auction/${code}/season`} className="label hover:text-foreground"><ArrowLeftIcon className="inline" /> The season</Link>
@@ -74,17 +104,32 @@ export function SeasonLiveMatch({ code }: { code: string }) {
       </div>
     );
   }
-  if (!live) return <p className="py-10 font-mono text-sm text-muted-foreground">Loading the match…</p>;
+  if (!live && !ended) return <p className="py-10 font-mono text-sm text-muted-foreground">Loading the match…</p>;
 
-  const m = live.match_json;
   const who = (team: string) => team;
-  const inn = live.innings ? m.innings[live.innings - 1] : undefined;
+  const n = live ? live.match : ended!.n;
+  const stage = live ? live.stage : ended!.stage;
+  const m = live ? live.match_json : ended!.match;
+  const inn = live?.innings ? m.innings[live.innings - 1] : undefined;
   return (
     <div>
       <Link href={`/auction/${code}/season`} className="label hover:text-foreground"><ArrowLeftIcon className="inline" /> The season</Link>
-      <MatchStage key={live.match} match={m} format="IPL" live who={who} you={null}
-        kicker={<>Match {live.match}{live.stage !== "League" ? ` · ${live.stage}` : ""} · waiting on a captain</>}
-        pause={live.yours ? (
+      {/* Same key while live and once ended: the replay keeps its place and plays on. */}
+      <MatchStage key={n} match={m} format="IPL" live who={who} you={null}
+        kicker={<>Match {n}{stage !== "League" ? ` · ${stage}` : ""}{live ? " · waiting on a captain" : ""}</>}
+        after={ended && (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild className="font-mono uppercase">
+              <Link href={`/auction/${code}/season`}>Back to the season</Link>
+            </Button>
+            {ended.next && (
+              <Button variant="outline" className="font-mono uppercase" onClick={() => { setEnded(null); load(token); }}>
+                <PlayIcon weight="fill" />Next match waiting on a captain
+              </Button>
+            )}
+          </div>
+        )}
+        pause={live && (live.yours ? (
           <div className="space-y-4">
             {live.impact && (
               <ImpactPanel key={live.key} offer={live.impact} kind={live.kind} wickets={live.wickets} busy={busy}
@@ -101,7 +146,7 @@ export function SeasonLiveMatch({ code }: { code: string }) {
             {live.kind === "bat" ? "Waiting for the other captain to decide on their Impact Player."
               : `Waiting for the other captain to choose who bowls over ${live.over}.`} This page follows along.
           </p>
-        )} />
+        ))} />
     </div>
   );
 }

@@ -33,7 +33,7 @@ export default function AuctionPage() {
         ))}
       </dl>
 
-      <div className="grid gap-14 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 gap-14 lg:grid-cols-[1.3fr_1fr]">
         <Section n={1} title="Host a room">
           <CreateRoom />
         </Section>

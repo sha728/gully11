@@ -75,7 +75,7 @@ export default async function VenueView({ params, searchParams }: Props) {
         </div>
       )}
 
-      <div className="grid gap-12 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
         <Section n={1} title="Most runs here" aside={format && FORMAT_LABEL[format]}>
           {page.top_batters.length ? (
             <div className="border-y">

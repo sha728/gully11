@@ -28,7 +28,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
       {venues.length === 0 ? (
         <Nothing title="No grounds match">Try the city instead.</Nothing>
       ) : (
-        <ol className="grid gap-x-10 border-t sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-x-10 border-t sm:grid-cols-2 lg:grid-cols-3">
           {venues.map((v, i) => (
             <li key={v.id} className="border-b">
               <Link href={`/venues/${v.id}`} className="group flex items-center gap-4 py-3">

@@ -42,7 +42,7 @@ export default async function Home() {
   return (
     <div className="space-y-16">
       {/* Hero */}
-      <section className="-mt-8 grid gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+      <section className="-mt-8 grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-end">
         <div>
           <div className="label mb-4">Men&apos;s cricket · Tests since 2001 · every IPL ball</div>
           <h1 className="font-display text-[clamp(3.5rem,11vw,8.5rem)] leading-[0.82] font-black tracking-tight uppercase">
@@ -110,7 +110,7 @@ export default async function Home() {
       </div>
 
       {/* Leaderboards */}
-      <div className="grid gap-12 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-12 md:grid-cols-2 xl:grid-cols-4">
         <Leaders n={1} title="IPL wickets" rows={iplWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="IPL" more="/players?format=IPL" />
         <Leaders n={2} title="Test runs" rows={testRuns.items} value={(p) => fmt(p.runs)} unit="runs" format="Test" more="/players?format=Test" />
         <Leaders n={3} title="Test wickets" rows={testWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="Test" more="/players?format=Test" />
@@ -137,7 +137,7 @@ export default async function Home() {
 
       {/* Head-to-head band */}
       <section className="relative -mx-4 overflow-hidden bg-signal px-4 py-10 text-signal-foreground sm:-mx-6 sm:px-6">
-        <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-center">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-center">
           <div>
             <div className="font-mono text-xs tracking-widest uppercase opacity-80">Head to head</div>
             <h2 className="mt-2 font-display text-6xl leading-[0.85] font-black uppercase sm:text-7xl">Settle it.</h2>
@@ -145,7 +145,7 @@ export default async function Home() {
               Any two players, one format, any span of years, ranked against everyone with 500+ balls.
             </p>
           </div>
-          <div className="grid gap-px bg-signal-foreground/20 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-px bg-signal-foreground/20 sm:grid-cols-2">
             {MATCHUPS.map((m) => (
               <Link key={m.href} href={m.href} className="group flex items-center justify-between bg-signal px-4 py-4 hover:bg-[color-mix(in_oklch,var(--signal),black_12%)]">
                 <span className="font-display text-2xl font-extrabold whitespace-nowrap uppercase xl:text-3xl">

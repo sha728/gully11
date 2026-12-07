@@ -240,7 +240,7 @@ function Replay({ match, isTest, ballsPerInnings, who, live, cursor, setCursor, 
         onChange={(e) => jump(Number(e.target.value))}
         className="h-1 w-full cursor-pointer accent-[var(--signal)]" />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-3">
           <ToggleGroup type="single" value={filter} onValueChange={(v) => v && setFilter(v as Filter)} variant="outline" size="sm">
             <ToggleGroupItem value="all" className="font-mono text-[11px] uppercase">All</ToggleGroupItem>
@@ -282,7 +282,7 @@ function Board({ state: s, who, isTest, winProb, firstBatting, secondBatting, su
 }) {
   return (
     <div className="bg-[oklch(0.17_0.01_150)] text-[oklch(0.93_0.012_85)]">
-      <div className="grid gap-px bg-white/10 md:grid-cols-[1.1fr_1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-px bg-white/10 md:grid-cols-[1.1fr_1.4fr_1fr]">
         {/* score */}
         <div className="bg-[oklch(0.17_0.01_150)] p-5">
           <div className="flex justify-between font-mono text-[10px] tracking-widest uppercase opacity-70">
@@ -408,7 +408,7 @@ function InningsTable({ inn, n, isTest, who, note, impact }: {
           {inn.runs}/{inn.wickets}{inn.declared ? "d" : ""} <span className="font-mono text-sm text-muted-foreground">({inn.overs})</span>
         </span>
       </div>
-      <div className="grid gap-8 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.4fr_1fr]">
         <div className="border-y">
           <Table>
             <TableHeader>

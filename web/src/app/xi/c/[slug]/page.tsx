@@ -101,12 +101,12 @@ export default async function SeriesPage({ params, searchParams }: Props) {
       {c.daily && <DailyRank format={c.format} day={c.daily} slug={c.slug} />}
 
       <Section n={1} title="The series" aside={<Link href={`/xi/c/${c.slug}/match/1`} className="hover:text-foreground">watch it ball by ball →</Link>}>
-        <div className="grid gap-px border bg-border sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2 lg:grid-cols-5">
           {c.matches.map((m) => <MatchCard key={m.match} m={m} slug={c.slug} them={c.opponent.replace(/^(Test|ODI|T20I|IPL) /, "").replace(/^All-time /, "")} />)}
         </div>
       </Section>
 
-      <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.3fr_1fr]">
         <Section n={2} title="Your XI" aside="batting order · C = captain">
           <ol className="divide-y border-y">
             {c.xi.map((p) => (

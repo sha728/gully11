@@ -93,7 +93,7 @@ function Result({ cmp }: { cmp: Comparison }) {
         </Nothing>
       )}
 
-      <div className="grid gap-12 lg:grid-cols-[1fr_1.15fr]">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_1.15fr]">
         <Section n={1} title="Percentile shape" aside={`${FORMAT_LABEL[cmp.format]} · ${range}`}>
           <CompareRadar data={radar} nameA={displayName(A)} nameB={displayName(B)} />
         </Section>

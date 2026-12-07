@@ -160,7 +160,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,23rem)_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,23rem)_1fr]">
         {/* Team sheet: batting order */}
         <div className="order-2 lg:order-1 lg:sticky lg:top-20 lg:self-start">
           <div className="mb-2 flex items-baseline justify-between">
@@ -206,7 +206,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                   {p && !moving && (
                     <button type="button" onClick={() => act(() => xiApi.captain(d.id, d.captain === p.id ? null : p.id))} disabled={busy}
                       aria-pressed={captainId === p.id} title={captainId === p.id ? (d.captain ? "Your captain (tap to let the engine choose)" : "Leads if you don't choose: best captaincy record in your XI") : "Make captain"}
-                      className={cn("grid size-6 shrink-0 place-items-center font-mono text-[10px] font-bold",
+                      className={cn("tap grid size-6 shrink-0 place-items-center font-mono text-[10px] font-bold",
                         d.captain === p.id ? "bg-signal text-signal-foreground"
                           : captainId === p.id ? "border border-signal text-signal"
                           : "border border-transparent text-muted-foreground/60 hover:border-border hover:text-foreground")}>
@@ -215,11 +215,11 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                   )}
                   {p && !moving && (
                     <button type="button" aria-label={`Remove ${p.name}`} onClick={() => remove(pos.slot)} disabled={busy}
-                      className="px-2.5 py-3 text-muted-foreground hover:text-foreground"><XIcon className="size-3.5" /></button>
+                      className="tap grid place-items-center px-2.5 py-3 text-muted-foreground hover:text-foreground"><XIcon className="size-3.5" /></button>
                   )}
                   {moving === pos.slot && (
                     <button type="button" aria-label="Cancel move" onClick={() => setMoving(null)}
-                      className="px-2.5 py-3 text-muted-foreground hover:text-foreground"><XIcon className="size-3.5" /></button>
+                      className="tap grid place-items-center px-2.5 py-3 text-muted-foreground hover:text-foreground"><XIcon className="size-3.5" /></button>
                   )}
                 </li>
               );
@@ -284,17 +284,17 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                 </span>
                 <span className="label normal-case tracking-normal">Figures from that era; legends show career totals</span>
               </div>
-              <div className="border-y">
+              <div className="overflow-x-auto border-y">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left">
-                      <th className="label h-9 px-2 font-normal">Player</th>
-                      <th className="label hidden h-9 px-2 text-right font-normal sm:table-cell">M</th>
-                      <th className="label h-9 px-2 text-right font-normal">Runs</th>
-                      <th className="label h-9 px-2 text-right font-normal">{t20 ? "SR" : "Avg"}</th>
-                      <th className="label h-9 px-2 text-right font-normal">Wkts</th>
-                      <th className="label hidden h-9 px-2 text-right font-normal sm:table-cell">Econ</th>
-                      <th className="h-9 w-20" />
+                      <th className="label h-9 px-1 sm:px-2 font-normal">Player</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">M</th>
+                      <th className="label h-9 px-1 sm:px-2 text-right font-normal">Runs</th>
+                      <th className="label h-9 px-1 sm:px-2 text-right font-normal">{t20 ? "SR" : "Avg"}</th>
+                      <th className="label h-9 px-1 sm:px-2 text-right font-normal">Wkts</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Econ</th>
+                      <th className="h-9 w-16 sm:w-20" />
                     </tr>
                   </thead>
                   <tbody className="font-mono tnum">
@@ -303,7 +303,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                       const lands = aim && c.options.includes(aim) ? aim : c.options[0];
                       return (
                         <tr key={c.id} className={cn("border-b last:border-0", mine && "bg-signal-soft", c.why && !mine && "opacity-45")}>
-                          <td className="px-2 py-2 font-sans">
+                          <td className="px-1 sm:px-2 py-2 font-sans">
                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                               <span className="mr-0.5 font-semibold">{c.name}</span>
                               {c.kind === "legend" && <Badge className="bg-signal font-mono text-[9px] text-signal-foreground">Legend</Badge>}
@@ -318,12 +318,12 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                               {ROLE_LABEL[c.role]} · {c.years}{format === "IPL" && c.country ? ` · ${c.country}` : ""} · bats {range(c.slots)}
                             </div>
                           </td>
-                          <td className="hidden px-2 text-right text-muted-foreground sm:table-cell">{fmt(c.matches)}</td>
-                          <td className="px-2 text-right">{fmt(c.runs)}</td>
-                          <td className="px-2 text-right">{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)}</td>
-                          <td className="px-2 text-right">{fmt(c.wickets)}</td>
-                          <td className="hidden px-2 text-right sm:table-cell">{fmt(c.bowl_econ, 2)}</td>
-                          <td className="px-2 py-1.5 text-right">
+                          <td className="hidden px-1 sm:px-2 text-right text-muted-foreground sm:table-cell">{fmt(c.matches)}</td>
+                          <td className="px-1 sm:px-2 text-right">{fmt(c.runs)}</td>
+                          <td className="px-1 sm:px-2 text-right">{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)}</td>
+                          <td className="px-1 sm:px-2 text-right">{fmt(c.wickets)}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bowl_econ, 2)}</td>
+                          <td className="px-1 sm:px-2 py-1.5 text-right">
                             <Button size="sm" variant={mine ? "default" : "outline"} disabled={!!c.why || mine || busy}
                               title={c.why ?? (mine ? undefined : `Bats at ${lands}`)}
                               onClick={() => pick(c, shown.spin)} className="font-mono text-[11px] uppercase">
@@ -348,8 +348,8 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
         </section>
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="min-w-0 flex-1 text-sm">
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t bg-background/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:gap-4 sm:px-6 sm:py-3">
+        <div className="min-w-0 basis-full text-xs sm:flex-1 sm:basis-auto sm:text-sm">
           {error ? <span className="text-destructive">{error}</span>
             : status.ready ? <span>Ready. Five matches against the {XI_COPY[format].title} Greats.</span>
             : <span className="text-muted-foreground">
@@ -365,13 +365,13 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
           </Button>
         )}
         {CAPTAIN_FORMATS.includes(d.format) && (
-          <Button size="lg" variant="outline" disabled={!status.ready || busy} className="h-11 px-6 font-mono uppercase"
+          <Button size="lg" variant="outline" disabled={!status.ready || busy} className="h-11 flex-1 px-3 font-mono uppercase sm:flex-none sm:px-6"
             onClick={() => router.push(`/xi/d/${d.id}/live/1`)}>
-            <CrownSimpleIcon />Captain it yourself
+            <CrownSimpleIcon /><span className="sm:hidden">Captain it</span><span className="hidden sm:inline">Captain it yourself</span>
           </Button>
         )}
-        <Button size="lg" disabled={!status.ready || busy} onClick={play} className="h-11 px-6 font-mono uppercase">
-          <TrophyIcon />{busy && status.ready ? "Playing…" : "Play the series"}
+        <Button size="lg" disabled={!status.ready || busy} onClick={play} className="h-11 flex-1 px-3 font-mono uppercase sm:flex-none sm:px-6">
+          <TrophyIcon />{busy && status.ready ? "Playing…" : <><span className="sm:hidden">Play</span><span className="hidden sm:inline">Play the series</span></>}
         </Button>
       </div>
     </div>

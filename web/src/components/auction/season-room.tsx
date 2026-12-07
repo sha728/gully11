@@ -81,7 +81,7 @@ function Setup({ code, view, token, setView }: { code: string; view: SeasonView;
         </p>
       </div>
 
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {mine ? <XiEditor key={xiKey(mine)} code={code} team={mine} token={token!} onSaved={saved} justSaved={justSaved} /> : (
           <p className="text-sm text-muted-foreground">You didn&apos;t run a franchise in this auction: every XI is picked by the engine.</p>
         )}
@@ -278,7 +278,7 @@ function XiEditor({ code, team, token, onSaved, justSaved = false }: {
                 {subs.map((id) => <option key={id} value={id}>{byId[id]?.name} · {ROLE_LABEL[byId[id]?.role].toLowerCase()}</option>)}
               </select>
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="space-y-1">
                 <span className="label block">Comes on for</span>
                 <select value={impactOut && xi.includes(impactOut) ? impactOut : ""} className="h-9 w-full border bg-background px-2"
@@ -512,7 +512,7 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
         </section>
       )}
 
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section className="space-y-2">
           <div className="label">Points table</div>
           {/* Fixed column widths: the numbers line up under their headings. */}
@@ -535,7 +535,7 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
               {season.table.map((r, i) => (
                 <tr key={r.team} className={cn(idOf[r.team] === you && "bg-signal/10", i === 3 && "border-b-2 border-b-signal/60")}>
                   <td className="py-1.5 text-muted-foreground">{i + 1}</td>
-                  <td className="truncate font-sans">{r.team}{idOf[r.team] === you && <span className="ml-1 font-mono text-[10px] text-signal">YOU</span>}</td>
+                  <td className="truncate font-sans"><span className="sm:hidden">{idOf[r.team] ?? r.team}</span><span className="hidden sm:inline">{r.team}</span>{idOf[r.team] === you && <span className="ml-1 font-mono text-[10px] text-signal">YOU</span>}</td>
                   <td className="text-right">{r.played}</td>
                   <td className="text-right">{r.won}</td>
                   <td className="text-right">{r.lost}</td>
@@ -681,7 +681,7 @@ function Caps({ season, idOf, youName }: { season: Season; idOf: Record<string, 
     </section>
   );
   return (
-    <div className="grid gap-10 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-10 md:grid-cols-2 xl:grid-cols-3">
       {season.caps.mvp && list("Player of the season · most impact", "oklch(0.8 0.15 90)", season.caps.mvp, ["Impact", "PoM"],
         (r) => [String(Math.round(r.score ?? 0)), String(r.awards ?? 0)])}
       {list("Orange Cap · most runs", "oklch(0.75 0.17 60)", season.caps.orange, ["Runs", "SR"],

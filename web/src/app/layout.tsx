@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { InstallApp } from "@/components/install-app";
 import { SearchPaletteProvider } from "@/components/search-palette";
 import { SiteHeader, Wordmark } from "@/components/site-header";
 import { SoundEffects } from "@/components/sound-effects";
@@ -31,6 +33,17 @@ export const metadata: Metadata = {
   title: { default: "Gully XI — cricket, ball by ball", template: "%s — Gully XI" },
   description:
     "Career and season numbers, phase splits, head-to-heads and ground records for Tests, ODIs, T20Is and the IPL.",
+  applicationName: "Gully XI",
+  // Added to an iPhone's home screen: open full screen under the name "Gully XI".
+  appleWebApp: { capable: true, title: "Gully XI", statusBarStyle: "black" },
+};
+
+// The phone's status bar and the installed app's title bar follow the theme.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f3eb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0d0a" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -47,7 +60,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6">{children}</main>
             <footer className="border-t">
               <div className="mx-auto grid grid-cols-1 max-w-7xl gap-6 px-4 py-10 sm:px-6 md:grid-cols-[auto_1fr]">
-                <Wordmark />
+                <div className="space-y-3">
+                  <Wordmark />
+                  <InstallApp />
+                </div>
                 <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground md:justify-self-end md:text-right">
                   Ball-by-ball data from <a className="underline underline-offset-2 hover:text-foreground" href="https://cricsheet.org/">Cricsheet</a>{" "}
                   (<a className="underline underline-offset-2 hover:text-foreground" href="https://cricsheet.org/licensing/">ODC-BY</a>):
@@ -59,6 +75,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </footer>
           </SearchPaletteProvider>
         </TooltipProvider>
+        {/* Vercel Web Analytics: page views only, no cookies; does nothing in development. */}
+        <Analytics />
       </body>
     </html>
   );

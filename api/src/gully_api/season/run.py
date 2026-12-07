@@ -125,8 +125,8 @@ def add_to_tally(state: dict, full: dict) -> None:
     """Add one match's batting and bowling to the running cap tallies, and each
     player's impact (see sim/awards.py) to the player-of-the-season race."""
     mvp = state["tally"].setdefault("impact", {})
-    for pid, p in impact(full, is_test=False).items():
-        t = mvp.setdefault(pid, {"name": p["name"], "team": p["team"], "score": 0.0, "matches": 0,
+    for p in impact(full, is_test=False).values():
+        t = mvp.setdefault(p["id"], {"name": p["name"], "team": p["team"], "score": 0.0, "matches": 0,
                                  "runs": 0, "wickets": 0, "awards": 0})
         t["score"] = round(t["score"] + p["score"], 1)
         t["matches"] += 1

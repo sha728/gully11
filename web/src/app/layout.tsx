@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import { SearchPaletteProvider } from "@/components/search-palette";
 import { SiteHeader, Wordmark } from "@/components/site-header";
 import { SoundEffects } from "@/components/sound-effects";
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </footer>
           </SearchPaletteProvider>
         </TooltipProvider>
+        <Analytics />
       </body>
     </html>
   );

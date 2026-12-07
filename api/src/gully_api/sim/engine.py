@@ -650,6 +650,7 @@ class _Match:
                 line = inn.bat[bat.id]
                 ball_label = f"{over}.{legal_in_over + 1}"
                 u = rng.random()
+                new_batter: str | None = None        # set when a wicket falls: who walks in
                 event: dict = {"inns": innings_no, "ball": ball_label, "bowler": bowler.name,
                                "batter": bat.name}
 
@@ -710,13 +711,7 @@ class _Match:
                             event.update(kind="wicket", runs=0, out=out.name, how=how,
                                          wicket_kind=kind, fielder=fielder)
                             if inn.wickets < max_wickets and next_in < len(batters):
-                                batters = batting_break(batters, next_in, at_start=False)
-                                inn.bat[batters[next_in].id].how_out = "not out"
-                                if out_idx == striker:
-                                    striker = next_in
-                                else:
-                                    non_striker = next_in
-                                next_in += 1
+                                new_batter = "striker" if out_idx == striker else "non_striker"
                         else:
                             r = RUNS[o]
                             byes = 0
@@ -742,6 +737,18 @@ class _Match:
                     if not env.is_test and not super_over:
                         self.win_prob.append(
                             (f"{innings_no}:{ball_label}", round(self.p_first_wins(inn, innings_no), 4)))
+
+                # The next batter walks in only once the wicket ball is recorded, so a
+                # captain asked about the Impact Player here has seen the wicket fall.
+                if new_batter:
+                    batters = batting_break(batters, next_in, at_start=False)
+                    inn.bat[batters[next_in].id].how_out = "not out"
+                    if new_batter == "striker":
+                        striker = next_in
+                    else:
+                        non_striker = next_in
+                    next_in += 1
+                    new_batter = None
 
             if legal_in_over == 6 and runs_in_over == 0:
                 bl.maidens += 1

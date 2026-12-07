@@ -150,3 +150,28 @@ def test_bowling_side_brings_its_impact_player_on_at_the_end_of_an_over():
     assert rec["in"] == "AS1" and rec["at"].startswith("after over")
     bowled = next(i for i in d["innings"] if i["bowling"] == "A")["bowling_card"]
     assert "AS1" in {b["id"] for b in bowled}
+
+
+def test_a_wicket_break_comes_after_the_wicket_ball():
+    """The captain is asked about the Impact Player once the wicket has fallen: the
+    match shown at that pause ends with the wicket ball, and the score has it."""
+    from gully_api.sim import BowlerNeeded
+    subs = [from_phase_rows({"id": "AS0", "name": "A Sub", "role": "BAT"}, [], ENV)]
+    a = Team("A", side("A").players, impact=subs)
+    checked = 0
+    for seed in range(6):
+        choices = {}
+        for _ in range(300):
+            try:
+                simulate_match(a, side("B"), ENV, seed, captain="A", bowling=choices)
+                break
+            except BowlerNeeded as e:
+                if e.kind == "bat" and not e.key.endswith(":0"):          # a fall of wicket
+                    shown = e.partial["commentary"]
+                    last = shown[-1]
+                    wickets = int(e.key.rsplit(":", 1)[1])
+                    assert last["kind"] == "wicket", last
+                    assert last["score"].endswith(f"/{wickets}")
+                    checked += 1
+                choices[e.key] = "none" if e.kind == "bat" else "auto"
+    assert checked > 0

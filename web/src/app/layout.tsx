@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
-import { Big_Shoulders, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { SearchPaletteProvider } from "@/components/search-palette";
 import { SiteHeader, Wordmark } from "@/components/site-header";
+import { SoundEffects } from "@/components/sound-effects";
 import { themeScript } from "@/components/theme-toggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-// No metric overrides exist for Big Shoulders, so skip the generated fallback (avoids a build warning).
-const display = Big_Shoulders({ subsets: ["latin"], weight: ["600", "700", "800", "900"], variable: "--font-shoulders", adjustFontFallback: false });
-const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
+// Fonts ship with the app (Fontsource packages, SIL Open Font License) instead of
+// being fetched from Google Fonts at build time, which made builds fail now and then.
+const display = localFont({
+  src: "../../node_modules/@fontsource-variable/big-shoulders/files/big-shoulders-latin-wght-normal.woff2",
+  weight: "100 900", variable: "--font-shoulders", adjustFontFallback: false,
+});
+const sans = localFont({
+  src: "../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2",
+  weight: "400 700", variable: "--font-instrument",
+});
+const mono = localFont({
+  src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
+  weight: "100 800", variable: "--font-jetbrains",
+});
 
 // Hosted on free plans, the API sleeps when idle and takes about a minute to wake:
 // let server-rendered pages wait for it (60 s is Vercel Hobby's ceiling).
@@ -29,6 +40,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh">
+        <SoundEffects />
         <TooltipProvider delayDuration={150}>
           <SearchPaletteProvider>
             <SiteHeader />

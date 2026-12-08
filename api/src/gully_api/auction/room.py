@@ -429,10 +429,24 @@ class Room:
         self._next_lot(now)
 
     # ------------------------------------------------------------ views
+    def _draw(self) -> dict:
+        """How many players are left in this set and which set follows, never who:
+        players are drawn at random within a set, so the order stays secret."""
+        here = self.lot.set_code if self.lot else (self.queue[0][0] if self.queue else None)
+        left = 0
+        while left < len(self.queue) and self.queue[left][0] == here:
+            left += 1
+        rest = self.queue[left:]
+        nxt = rest[0][0] if rest else None
+        size = 0
+        while size < len(rest) and rest[size][0] == nxt:
+            size += 1
+        label = None if nxt is None else ("Accelerated round" if nxt == "ACC" else set_label(nxt))
+        return {"left_in_set": left, "next_set": label, "next_set_size": size}
+
     def view(self) -> dict:
         """Everything a client may see (no tokens, no bot limits)."""
         lot = self.lot
-        upcoming = [pid for _, pid in self.queue[:6]]
         out = {
             "code": self.code, "mode": self.mode, "mode_name": self.rules.get("name", self.mode),
             "phase": self.phase, "speed": self.speed,
@@ -455,7 +469,7 @@ class Room:
                 "price": lot.price, "leader": lot.leader, "ends_at": lot.ends_at,
                 "next": self.next_amount(), "bids": lot.bids[-8:], "passed": sorted(lot.passed),
             },
-            "upcoming": [self.pool[pid] for pid in upcoming],
+            "draw": self._draw(),
             "log": self.log[-30:],
             "players": {s["id"]: self.pool[s["id"]] for f in self.franchises.values() for s in f.squad},
         }

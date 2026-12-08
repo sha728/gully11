@@ -80,7 +80,8 @@ export interface RoomState {
     bids: { franchise: string; amount: number; at: number }[];
     passed: string[];
   };
-  upcoming: PoolPlayer[];
+  // Players are drawn at random within a set: counts only, never who is next.
+  draw: { left_in_set: number; next_set: string | null; next_set_size: number };
   log: LogEntry[];
   players: Record<string, PoolPlayer>;
   you?: string | null;

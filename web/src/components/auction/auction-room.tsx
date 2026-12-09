@@ -288,16 +288,18 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
             </ol>
           </section>
           <section className="space-y-2">
-            <div className="label">Up next</div>
-            <ol className="divide-y border-y text-xs">
-              {s.upcoming.length === 0 && <li className="py-2 text-muted-foreground">Last player of the round.</li>}
-              {s.upcoming.map((u) => (
-                <li key={u.id} className="flex justify-between gap-2 py-1.5">
-                  <span className="truncate">{u.name} <span className="font-mono text-[10px] text-muted-foreground">{u.role}{u.overseas ? " · OS" : ""}</span></span>
-                  <span className="font-mono text-muted-foreground tnum">{money(u.base)}</span>
-                </li>
-              ))}
-            </ol>
+            <div className="label">The draw</div>
+            <ul className="divide-y border-y text-xs">
+              <li className="flex justify-between gap-2 py-1.5">
+                <span>Still to come in {lot.set_label}</span>
+                <span className="font-mono tnum">{s.draw.left_in_set}</span>
+              </li>
+              <li className="flex justify-between gap-2 py-1.5">
+                <span>{s.draw.next_set ? <>Then {s.draw.next_set}</> : "Last set of the round"}</span>
+                {s.draw.next_set && <span className="font-mono tnum">{s.draw.next_set_size}</span>}
+              </li>
+            </ul>
+            <p className="text-xs text-muted-foreground">Each player is drawn at random from the set, so nobody knows who&apos;s next.</p>
           </section>
         </div>
       </div>

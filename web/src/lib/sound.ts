@@ -5,50 +5,70 @@
 // the header (remembered in this browser). Nothing plays until the person has
 // clicked something, which is also what browsers require before audio can start.
 
-const KEY = "gully11:sound";
+export type Channel = "effects" | "music";
 type Name = "click" | "tick" | "pick" | "land";
 
-let ctx: AudioContext | null = null;
-let noise: AudioBuffer | null = null;
-const listeners = new Set<(on: boolean) => void>();
+// Each channel can be turned off on its own (remembered in this browser). The
+// effects key predates the others, so an old "off" still mutes the effects.
+const KEYS: Record<Channel, string> = { effects: "gully11:sound", music: "gully11:music" };
+const listeners = new Set<(ch: Channel, on: boolean) => void>();
+const cache: Partial<Record<Channel, boolean>> = {};
 
-export function soundOn(): boolean {
+export function channelOn(ch: Channel): boolean {
+  if (cache[ch] !== undefined) return cache[ch]!;
   try {
-    return localStorage.getItem(KEY) !== "off";
+    return (cache[ch] = localStorage.getItem(KEYS[ch]) !== "off");
   } catch {
     return true;
   }
 }
 
-export function setSoundOn(on: boolean) {
+export function setChannel(ch: Channel, on: boolean) {
   try {
-    localStorage.setItem(KEY, on ? "on" : "off");
+    localStorage.setItem(KEYS[ch], on ? "on" : "off");
   } catch { /* storage blocked: still applies for this page */ }
-  muted = !on;
-  listeners.forEach((f) => f(on));
+  cache[ch] = on;
+  listeners.forEach((f) => f(ch, on));
 }
 
-export function onSoundChange(f: (on: boolean) => void): () => void {
+export function onChannelChange(f: (ch: Channel, on: boolean) => void): () => void {
   listeners.add(f);
   return () => listeners.delete(f);
 }
 
-let muted: boolean | null = null;
+// The effects switch, as the rest of the app has always called it.
+export const soundOn = () => channelOn("effects");
+export const setSoundOn = (on: boolean) => setChannel("effects", on);
+export function onSoundChange(f: (on: boolean) => void): () => void {
+  return onChannelChange((ch, on) => ch === "effects" && f(on));
+}
 
-function audio(): AudioContext | null {
+let ctx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+
+/** The page's one AudioContext, made on first use (after a click, as browsers require). */
+export function audioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  if (muted === null) muted = !soundOn();
-  if (muted) return null;
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
-    noise = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
+}
+
+/** Two seconds of white noise, shared by every sound made from noise. */
+export function noiseBuffer(): AudioBuffer | null {
+  audioContext();
+  return noise;
+}
+
+function audio(): AudioContext | null {
+  return channelOn("effects") ? audioContext() : null;
 }
 
 /** A tone that starts at ``at`` (seconds from now), gliding from ``from`` to ``to`` Hz. */

@@ -89,6 +89,11 @@ def _draft(conn, row: dict) -> Draft:
     return Draft(row["format"], service.spins(conn, row["format"], row["seed"]), row["picks"], row["revealed"])
 
 
+def _xi(d: Draft) -> tuple[list[str], list[int], list[int]]:
+    """A finished draft as (player ids, batting slots, spin numbers 1-11)."""
+    return [p["id"] for p in d.picks], [p["slot"] for p in d.picks], [p["spin"] + 1 for p in d.picks]
+
+
 def _view(conn, row: dict) -> dict[str, Any]:
     picked = [p["id"] for p in row["picks"] if p]
     chosen = row.get("captain") if row.get("captain") in picked else None
@@ -131,7 +136,7 @@ def new_draft(req: NewDraft, conn=Depends(get_conn)) -> dict[str, Any]:
             rival = req.vs
     service.spins(conn, req.format, seed)               # draw now, so the first spin is quick
     row = {"id": secrets.token_urlsafe(12), "format": req.format, "seed": seed, "daily": day,
-           "rival": rival, "revealed": 0, "picks": [None] * 11, "challenge": None}
+           "rival": rival, "revealed": 0, "picks": [], "challenge": None}
     conn.execute("INSERT INTO xi_drafts (id, format, seed, daily, rival, revealed, picks) "
                  "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                  (row["id"], req.format, seed, day, rival, 0, Jsonb(row["picks"])))
@@ -146,14 +151,13 @@ def get_draft(draft_id: str, conn=Depends(get_conn)) -> dict[str, Any]:
 
 @router.post("/drafts/{draft_id}/spin")
 def spin(draft_id: str, conn=Depends(get_conn)) -> dict[str, Any]:
-    """Reveal the next spin. Every revealed spin needs a pick first."""
+    """Reveal the next spin, locking the one before it. Refused if the spins left
+    couldn't fill your XI without more players from the current one."""
     row = _load(conn, draft_id, lock=True)
     _editable(row)
-    d = _draft(conn, row)
-    if row["revealed"] >= len(d.spins):
-        raise HTTPException(409, "All eleven spins are out.")
-    if d.waiting:
-        raise HTTPException(409, "Pick a player from your last spin first.")
+    block = _draft(conn, row).spin_block()
+    if block:
+        raise HTTPException(409, block)
     row = _save(conn, row, revealed=row["revealed"] + 1)
     conn.commit()
     return _view(conn, row)
@@ -173,13 +177,14 @@ def _act(conn, draft_id: str, fn) -> dict[str, Any]:
 
 @router.post("/drafts/{draft_id}/pick")
 def pick(draft_id: str, req: Pick, conn=Depends(get_conn)) -> dict[str, Any]:
-    """Take a player from a revealed spin (replacing any earlier pick from it)."""
+    """Take a player from your latest spin (up to four from one spin)."""
     return _act(conn, draft_id, lambda d: d.pick(req.spin - 1, req.player, req.slot))
 
 
-@router.delete("/drafts/{draft_id}/pick/{spin_no}")
-def unpick(draft_id: str, spin_no: int, conn=Depends(get_conn)) -> dict[str, Any]:
-    return _act(conn, draft_id, lambda d: d.remove(spin_no - 1))
+@router.delete("/drafts/{draft_id}/pick/{player_id}")
+def unpick(draft_id: str, player_id: str, conn=Depends(get_conn)) -> dict[str, Any]:
+    """Put back a player taken from your latest spin (earlier spins are locked)."""
+    return _act(conn, draft_id, lambda d: d.remove(player_id))
 
 
 @router.post("/drafts/{draft_id}/move")
@@ -204,12 +209,11 @@ def _live(conn, row: dict, n: int) -> dict[str, Any]:
     d = _draft(conn, row)
     if not d.status()["ready"]:
         raise HTTPException(422, "Your XI isn't complete yet.")
-    picks = [p["id"] for p in row["picks"]]
-    slots = [p["slot"] for p in row["picks"]]
+    picks, slots, spin_of = _xi(d)
     try:
         return service.live_match(conn, row["format"], row["seed"], picks, slots,
                                   row.get("captain") if row.get("captain") in picks else None,
-                                  row.get("bowling"), n)
+                                  row.get("bowling"), n, spin_of=spin_of)
     except (service.LiveError, DraftError) as e:
         raise HTTPException(422, str(e)) from e
 
@@ -256,12 +260,11 @@ def play(draft_id: str, conn=Depends(get_conn)) -> dict[str, Any]:
     d = _draft(conn, row)
     if not d.status()["ready"]:
         raise HTTPException(422, "Your XI isn't complete yet.")
-    picks = [p["id"] for p in row["picks"]]
-    slots = [p["slot"] for p in row["picks"]]
+    picks, slots, spin_of = _xi(d)
     try:
         out = service.play_series(conn, row["format"], row["seed"], picks, slots,
                                   captain=row.get("captain") if row.get("captain") in picks else None,
-                                  bowling=row.get("bowling") or None)
+                                  bowling=row.get("bowling") or None, spin_of=spin_of)
     except DraftError as e:
         raise HTTPException(422, str(e)) from e
     full = out.pop("_full")
@@ -269,7 +272,7 @@ def play(draft_id: str, conn=Depends(get_conn)) -> dict[str, Any]:
         """INSERT INTO xi_challenges (slug, format, seed, daily, picks, xi, opponent, result, matches)
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (slug) DO NOTHING""",
         (out["slug"], row["format"], row["seed"], row["daily"],
-         Jsonb({"ids": picks, "slots": slots, "captain": out["captains"]["mine"]["id"]}),
+         Jsonb({"ids": picks, "slots": slots, "spin_of": spin_of, "captain": out["captains"]["mine"]["id"]}),
          Jsonb(out["xi"]), out["opponent"], Jsonb({**out["result"], "captains": out["captains"]}),
          Jsonb(out["matches"])))
     for i, m in enumerate(full, start=1):
@@ -300,6 +303,7 @@ def challenge(slug: str, conn=Depends(get_conn)) -> dict[str, Any]:
     row["daily"] = row["daily"].isoformat() if row["daily"] else None
     if isinstance(row["picks"], dict):   # {"ids", "slots", "captain"}; early challenges stored ids only
         row["captain"] = row["picks"].get("captain")
+        row["spin_of"] = row["picks"].get("spin_of") or service.default_spins(len(row["picks"]["ids"]))
         row["picks"], row["slots"] = row["picks"]["ids"], row["picks"]["slots"]
     row["captains"] = (row["result"] or {}).get("captains")
     result = row["result"]

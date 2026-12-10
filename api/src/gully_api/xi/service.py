@@ -13,6 +13,7 @@ import hmac
 import json
 import random
 import zlib
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -62,6 +63,7 @@ MIN_CANDIDATES = 4         # an era/side combination must offer at least this ma
 LIST_SIZE = 15             # candidates shown per spin
 SERIES_MATCHES = 5
 MAX_OVERSEAS_IPL = 4
+MAX_PER_SPIN = 4          # players you may take from one spin (eleven spins, eleven players)
 OPENER_MIN_INNINGS = 5     # innings opened in the format...
 OPENER_MIN_SHARE = 0.4     # ...and this share of their innings, to count as an opener
 SPIN_TYPES = ("spin", "orthodox", "break", "unorthodox")   # legends' Wikipedia bowling types
@@ -294,15 +296,29 @@ def daily_seed(fmt: str, day: date) -> int:
 
 # ------------------------------------------------------------------ the XI
 
-def validate(conn, fmt: str, seed: int, picks: list[str], slots: list[int]) -> list[dict]:
-    """Check a draft against its spins. ``picks`` are in spin order and ``slots``
-    gives each pick's batting position. Returns the rows in batting order."""
-    if len(picks) != 11 or len(slots) != 11:
-        raise DraftError("Pick exactly 11 players, one per spin.")
+def default_spins(n: int = 11) -> list[int]:
+    """Spin numbers for picks saved before several picks per spin: one from each, in order."""
+    return list(range(1, n + 1))
+
+
+def validate(conn, fmt: str, seed: int, picks: list[str], slots: list[int],
+             spin_of: list[int] | None = None) -> list[dict]:
+    """Check a draft against its spins. ``slots`` gives each pick's batting position
+    and ``spin_of`` the spin (1-11) it came from (default: one from each spin, in
+    order). Returns the rows in batting order."""
+    spin_of = spin_of or default_spins(len(picks))
+    if len(picks) != 11 or len(slots) != 11 or len(spin_of) != 11:
+        raise DraftError("Pick exactly 11 players.")
     if sorted(slots) != list(range(1, 12)):
         raise DraftError("Each batting position from 1 to 11 must be filled once.")
+    if any(not 1 <= n <= 11 for n in spin_of):
+        raise DraftError("Every pick has to come from one of the eleven spins.")
+    if max(Counter(spin_of).values()) > MAX_PER_SPIN:
+        raise DraftError(f"At most {MAX_PER_SPIN} players from one spin.")
+    drawn = spins(conn, fmt, seed)
     rows = []
-    for spin, pid, slot in zip(spins(conn, fmt, seed), picks, slots):
+    for n, pid, slot in zip(spin_of, picks, slots):
+        spin = drawn[n - 1]
         match = next((c for c in spin["candidates"] if c["id"] == pid), None)
         if match is None:
             raise DraftError(f"Spin {spin['spin']}: {pid} isn't on the {spin['era']} {spin['side']} list.")
@@ -411,8 +427,10 @@ CAPTAIN_FORMATS = ("T20I", "IPL")
 
 
 def challenge_slug(fmt: str, seed: int, picks: list[str], slots: list[int], captain: str | None = None,
-                   bowling: dict | None = None) -> str:
+                   bowling: dict | None = None, spin_of: list[int] | None = None) -> str:
     key = f"{fmt}:{seed}:{','.join(picks)}:{','.join(map(str, slots))}"
+    if spin_of and spin_of != default_spins(len(picks)):
+        key += ":s=" + ",".join(map(str, spin_of))   # one-per-spin drafts keep their old slugs
     if captain:
         key += f":c={captain}"        # same XI, different captain: a different challenge
     if bowling:                       # your own bowling changes: a series of your own
@@ -421,9 +439,9 @@ def challenge_slug(fmt: str, seed: int, picks: list[str], slots: list[int], capt
 
 
 def _sides(conn, fmt: str, seed: int, picks: list[str], slots: list[int], name: str,
-           captain: str | None) -> tuple[list[dict], Team, Team, str]:
+           captain: str | None, spin_of: list[int] | None = None) -> tuple[list[dict], Team, Team, str]:
     """The validated XI (batting order), your Team, the Greats and the captain's id."""
-    ordered = validate(conn, fmt, seed, picks, slots)
+    ordered = validate(conn, fmt, seed, picks, slots, spin_of)
     prof = profiles(conn, fmt, [r["id"] for r in ordered])
     keeper = next(r["id"] for r in ordered if r["role"] == "WK")
     if captain not in picks:
@@ -445,13 +463,14 @@ def _captained(mine: Team, choices: dict | None) -> dict:
 
 
 def play_series(conn, fmt: str, seed: int, picks: list[str], slots: list[int],
-                name: str = "Your XI", captain: str | None = None, bowling: dict | None = None) -> dict:
+                name: str = "Your XI", captain: str | None = None, bowling: dict | None = None,
+                spin_of: list[int] | None = None) -> dict:
     """Validate, then play five seeded matches against the Greats, batting in the
     chosen order, led by ``captain`` (one of the XI; default: the best-rated
     captain in it). ``bowling``: your own bowling changes per match when you
     captained it over by over (see live_match); any over left without one goes to
     the engine. Returns a summary plus the full match records."""
-    ordered, mine, them, captain = _sides(conn, fmt, seed, picks, slots, name, captain)
+    ordered, mine, them, captain = _sides(conn, fmt, seed, picks, slots, name, captain, spin_of)
     env = load_env(FORMATS[fmt].env)
     sim = simulate_test if env.is_test else simulate_match
 
@@ -480,8 +499,9 @@ def play_series(conn, fmt: str, seed: int, picks: list[str], slots: list[int],
 
     full = [m.to_dict() for m in matches]
     return {
-        "slug": challenge_slug(fmt, seed, picks, slots, captain, bowling),
-        "format": fmt, "seed": seed, "picks": picks, "slots": slots, "opponent": them.name,
+        "slug": challenge_slug(fmt, seed, picks, slots, captain, bowling, spin_of),
+        "format": fmt, "seed": seed, "picks": picks, "slots": slots,
+        "spin_of": spin_of or default_spins(len(picks)), "opponent": them.name,
         "captains": {"mine": lead(mine), "them": lead(them)},
         "xi": [{**r, "order": r["slot"]} for r in ordered],
         "result": {**tally, "verdict": verdict,
@@ -497,7 +517,7 @@ class LiveError(Exception):
 
 
 def live_match(conn, fmt: str, seed: int, picks: list[str], slots: list[int], captain: str | None,
-               bowling: dict | None, n: int, name: str = "Your XI") -> dict:
+               bowling: dict | None, n: int, name: str = "Your XI", spin_of: list[int] | None = None) -> dict:
     """Match ``n`` of a series you captain over by over, as far as your choices go.
 
     Earlier matches must be finished. Returns {"n", "status", "match", ...}:
@@ -508,7 +528,7 @@ def live_match(conn, fmt: str, seed: int, picks: list[str], slots: list[int], ca
         raise LiveError(f"Choosing your bowlers is for T20 series ({', '.join(CAPTAIN_FORMATS)}).")
     if not 1 <= n <= SERIES_MATCHES:
         raise LiveError(f"A series has {SERIES_MATCHES} matches.")
-    _, mine, them, _ = _sides(conn, fmt, seed, picks, slots, name, captain)
+    _, mine, them, _ = _sides(conn, fmt, seed, picks, slots, name, captain, spin_of)
     env = load_env(FORMATS[fmt].env)
     bowling = bowling or {}
     series = []

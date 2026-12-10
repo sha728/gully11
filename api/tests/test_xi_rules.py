@@ -93,10 +93,85 @@ def test_a_pick_that_strands_later_spins_is_refused():
 
 
 def test_view_hides_unrevealed_spins():
-    d = Draft("ODI", SPINS, [None] * 11, 1)
+    d = Draft("ODI", SPINS, [], 1)
     v = d.view()
-    assert len(v["spins"]) == 1 and v["waiting"] and not v["can_spin"]
+    # Only spin 2 offers a second opener, so spin 1 must give the first one.
+    assert len(v["spins"]) == 1 and not v["can_spin"] and "take more" in v["spin_block"]
     assert "o2" not in str(v) and "wk" not in str(v)
+
+
+# Spin 1 is deep: two openers and three batters. The rest are the single-player spins.
+DEEP = [spin(1, c("xo1", "BAT", opener=True), c("xo2", "BAT", opener=True),
+                c("xb3", "BAT"), c("xb4", "BAT"), c("xb5", "BAT"))] + SPINS[1:]
+
+
+def take(d: Draft, i: int, *ids: str) -> Draft:
+    for pid in ids:
+        d = Draft(d.fmt, d.spins, d.pick(i, pid, None), d.revealed)
+    return d
+
+
+def test_up_to_four_from_one_spin():
+    d = take(Draft("ODI", DEEP, [], 1), 0, "xo1", "xo2", "xb3", "xb4")
+    assert [p["slot"] for p in d.picks] == [1, 2, 3, 4]
+    assert d.options(0, DEEP[0]["candidates"][4]) == ([], "4 from this spin already")
+    with pytest.raises(service.DraftError, match="4 from this spin"):
+        d.pick(0, "xb5", None)
+    assert d.view()["spins"][0]["picks"] == [{"id": i, "slot": n} for i, n in
+                                             (("xo1", 1), ("xo2", 2), ("xb3", 3), ("xb4", 4))]
+
+
+def test_spinning_on_locks_the_last_spin():
+    d = take(Draft("ODI", DEEP, [], 1), 0, "xo1", "xo2")
+    assert d.spin_block() is None
+    d = Draft("ODI", DEEP, d.picks, 2)
+    with pytest.raises(service.DraftError, match="locked"):
+        d.pick(0, "xb3", None)
+    with pytest.raises(service.DraftError, match="locked"):
+        d.remove("xo1")
+    v = d.view()
+    assert not v["spins"][0]["open"] and v["spins"][1]["open"]
+    assert all(x["why"] == "Spin locked" for x in v["spins"][0]["candidates"])
+    assert [s["locked"] for s in v["lineup"][:2]] == [True, True]
+
+
+def test_a_spin_can_be_passed_when_the_rest_can_fill_the_xi():
+    d = take(Draft("ODI", DEEP, [], 1), 0, "xo1", "xo2", "xb3", "xb4")
+    d = Draft("ODI", DEEP, d.picks, 2)          # spin 2: another opener, not needed
+    assert d.spin_block() is None
+    d = Draft("ODI", DEEP, d.picks, 3)
+    assert d.taken_from(1) == 0 and d.current == 2
+
+
+def test_the_latest_spin_can_give_players_back():
+    d = take(Draft("ODI", DEEP, [], 1), 0, "xo1", "xb3")
+    d = Draft("ODI", DEEP, d.remove("xb3"), 1)
+    assert [p["id"] for p in d.picks] == ["xo1"]
+
+
+def test_full_xi_stops_the_spins():
+    d = take(Draft("ODI", DEEP, [], 1), 0, "xo1", "xo2", "xb3", "xb4")
+    for i in range(4, 11):                       # spins 5-11: b5, wk, ar7, sp8, p9, p10, p11
+        d = Draft("ODI", DEEP, d.picks, i + 1)
+        d = take(d, i, DEEP[i]["candidates"][0]["id"])
+    assert d.status()["ready"] and d.spin_block() == "Your XI is full."
+
+
+def test_old_one_per_spin_drafts_still_load():
+    d = Draft("ODI", SPINS, [{"id": "o1", "slot": 1}] + [None] * 10, 2)
+    assert d.picks == [{"spin": 0, "id": "o1", "slot": 1}]
+
+
+def test_validate_counts_picks_per_spin(monkeypatch):
+    monkeypatch.setattr(service, "spins", lambda conn, fmt, seed: DEEP)
+    ids = ["xo1", "xo2", "xb3", "xb4", "b5", "wk", "ar7", "sp8", "p9", "p10", "p11"]
+    slots = list(range(1, 12))
+    rows = service.validate(None, "ODI", 1, ids, slots, [1, 1, 1, 1, 5, 6, 7, 8, 9, 10, 11])
+    assert [r["id"] for r in rows] == ids
+    with pytest.raises(service.DraftError, match="At most 4"):
+        service.validate(None, "ODI", 1, ids[:4] + ["xb5"] + ids[5:], slots, [1, 1, 1, 1, 1, 6, 7, 8, 9, 10, 11])
+    with pytest.raises(service.DraftError, match="isn't on"):     # one per spin by default
+        service.validate(None, "ODI", 1, ids, slots)
 
 
 def test_moves_respect_positions():

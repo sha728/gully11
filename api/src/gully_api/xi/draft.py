@@ -1,14 +1,23 @@
 """A draft in progress, held on the server so future spins stay hidden.
 
+Eleven spins, and you may take up to four players from each, eleven in all: grab
+several from a strong spin and you can let a weaker one pass. Only the latest
+spin is open. Spinning again locks it, so you can't wait to see the rest and come
+back. Batting positions can still be swapped at any time.
+
 The browser only ever sees spins it has revealed. Every pick and move is checked
-here against all eleven spins (can the rest of the XI still be filled?), and the
-answer is all that goes back: which slots a candidate may take, where a player may
-move. No candidate, era or side from an unrevealed spin leaves the server.
+here against all eleven spins (can the rest of the XI still be filled from the
+spins to come?), and the answer is all that goes back: which slots a candidate
+may take, where a player may move, whether you may spin on. No candidate, era or
+side from an unrevealed spin leaves the server.
 """
 
 from __future__ import annotations
 
-from .service import (FORMATS, FULL_MEMBERS, KEEPER_SLOT, MAX_OVERSEAS_IPL, SLOTS, DraftError, _units)
+from collections import Counter, defaultdict
+
+from .service import (FORMATS, FULL_MEMBERS, KEEPER_SLOT, MAX_OVERSEAS_IPL, MAX_PER_SPIN, SLOTS,
+                      DraftError, _units)
 
 Board = list  # 11 entries, candidate dict or None, index = slot - 1
 OVERSEAS = lambda c: bool(c.get("country")) and c["country"] != "India"  # noqa: E731
@@ -32,93 +41,148 @@ def fits(c: dict, slot: int, board: Board) -> bool:
                for i, p in enumerate(board))
 
 
-def completable(board: Board, pending: list[dict], used: set[str]) -> bool:
-    """Can the spins still without a pick cover every empty slot? Bipartite matching."""
-    keeper_above = any(p and p["role"] == "WK" and i + 1 < KEEPER_SLOT for i, p in enumerate(board))
+def completable(board: Board, pending: list[tuple[dict, int]], used: set[str]) -> bool:
+    """Can the spins still to give players (each with how many it may still give)
+    cover every empty slot? A small max-flow: spin -> players -> slot. Players of a
+    spin who could take exactly the same slots are pooled, which keeps it quick."""
     empty = [i + 1 for i, p in enumerate(board) if p is None]
-    if len(empty) < len(pending):
+    if not empty:
+        return True
+    if sum(cap for _, cap in pending) < len(empty):
         return False
-    options = [[s for s in empty if any(
-        c["person"] not in used and s in c["slots"]
-        and (s != KEEPER_SLOT or c["role"] == "WK" or keeper_above) for c in spin["candidates"])]
-        for spin in pending]
-    owner: dict[int, int] = {}
+    keeper_above = any(p and p["role"] == "WK" and i + 1 < KEEPER_SLOT for i, p in enumerate(board))
+    g: dict = defaultdict(dict)
 
-    def place(i: int, seen: set[int]) -> bool:
-        for s in options[i]:
-            if s not in seen:
-                seen.add(s)
-                if s not in owner or place(owner[s], seen):
-                    owner[s] = i
-                    return True
+    def edge(u, v, cap: int) -> None:
+        g[u][v] = g[u].get(v, 0) + cap
+        g[v].setdefault(u, 0)
+
+    for k, (spin, cap) in enumerate(pending):
+        if cap <= 0:
+            continue
+        pools = Counter(
+            tuple(s for s in empty if s in c["slots"] and (s != KEEPER_SLOT or c["role"] == "WK" or keeper_above))
+            for c in spin["candidates"] if c["person"] not in used)
+        pools.pop((), None)
+        if not pools:
+            continue
+        edge("src", ("spin", k), cap)
+        for j, (slots, n) in enumerate(pools.items()):
+            edge(("spin", k), ("pool", k, j), n)
+            for s in slots:
+                edge(("pool", k, j), ("slot", s), 1)
+    for s in empty:
+        edge(("slot", s), "sink", 1)
+
+    def augment(u, seen: set) -> bool:
+        if u == "sink":
+            return True
+        seen.add(u)
+        for v, cap in g[u].items():
+            if cap > 0 and v not in seen and augment(v, seen):
+                g[u][v] -= 1
+                g[v][u] += 1
+                return True
         return False
 
-    return all(place(i, set()) for i in range(len(pending)))
+    return all(augment("src", set()) for _ in empty)
+
+
+def normalise(picks: list) -> list[dict]:
+    """Picks as a list of {"spin" (0-based), "id", "slot"}. Drafts saved before
+    several picks per spin were allowed stored eleven entries, one per spin."""
+    if picks and any(p is None or "spin" not in p for p in picks):
+        return [{"spin": i, **p} for i, p in enumerate(picks) if p]
+    return [dict(p) for p in picks]
 
 
 class Draft:
-    """Board logic over (spins, picks). ``picks[i]`` is {"id", "slot"} or None."""
+    """Board logic over (spins, picks, revealed). Only spin ``revealed`` (the latest)
+    is open; earlier spins are locked."""
 
-    def __init__(self, fmt: str, spins: list[dict], picks: list[dict | None], revealed: int):
+    def __init__(self, fmt: str, spins: list[dict], picks: list, revealed: int):
         self.fmt, self.spins, self.revealed = fmt, spins, revealed
-        # A pick whose player is no longer on the list (data reloaded) is dropped.
-        self.rows = [next((c for c in spins[i]["candidates"] if c["id"] == p["id"]), None) if p else None
-                     for i, p in enumerate(picks)]
-        self.picks = [p if r else None for p, r in zip(picks, self.rows)]
+        self.picks: list[dict] = []
+        self.rows: list[dict] = []
+        for p in normalise(picks):
+            # A pick whose player is no longer on the list (data reloaded) is dropped.
+            row = next((c for c in spins[p["spin"]]["candidates"] if c["id"] == p["id"]), None) \
+                if 0 <= p["spin"] < len(spins) else None
+            if row:
+                self.picks.append(p)
+                self.rows.append(row)
+
+    @property
+    def current(self) -> int | None:
+        """The open spin (0-based), if one has been revealed."""
+        return self.revealed - 1 if self.revealed else None
+
+    def taken_from(self, i: int, picks: list[dict] | None = None) -> int:
+        return sum(1 for p in (self.picks if picks is None else picks) if p["spin"] == i)
 
     def board(self) -> Board:
         out: Board = [None] * 11
-        for i, p in enumerate(self.picks):
-            if p:
-                out[p["slot"] - 1] = self.rows[i]
+        for p, r in zip(self.picks, self.rows):
+            out[p["slot"] - 1] = r
         return out
 
-    def _pending(self, picks: list[dict | None]) -> list[dict]:
-        return [s for s, p in zip(self.spins, picks) if p is None]
+    def _pending(self, picks: list[dict], *, keep_open: bool = True) -> list[tuple[dict, int]]:
+        """Spins that can still give players, with how many each may still give: the
+        open one (unless it's about to be locked) and every spin not yet revealed."""
+        out = [(s, MAX_PER_SPIN) for s in self.spins[self.revealed:]]
+        if keep_open and self.current is not None:
+            out.append((self.spins[self.current], MAX_PER_SPIN - self.taken_from(self.current, picks)))
+        return out
 
-    @property
-    def waiting(self) -> bool:
-        """A revealed spin still needs a pick before the next spin."""
-        return any(p is None for p in self.picks[: self.revealed])
+    def _used(self) -> set[str]:
+        return {r["person"] for r in self.rows}
+
+    # -------------------------------------------------------------- spinning
+
+    def spin_block(self) -> str | None:
+        """Why you can't spin again now, or None if you can."""
+        if len(self.picks) >= 11:
+            return "Your XI is full."
+        if self.revealed >= len(self.spins):
+            return "All eleven spins are out."
+        if not completable(self.board(), self._pending(self.picks, keep_open=False), self._used()):
+            return "The spins left can't fill your XI: take more from this one first."
+        return None
 
     # -------------------------------------------------------------- picking
 
     def options(self, i: int, c: dict) -> tuple[list[int], str | None]:
         """Slots ``c`` (from spin ``i``) could take now, in preference order, or why none."""
-        others = [p for j, p in enumerate(self.picks) if j != i and p]
-        others_rows = [r for j, r in enumerate(self.rows) if j != i and r]
-        if any(r["person"] == c["person"] for r in others_rows):
+        if i != self.current:
+            return [], "Spin locked"
+        if any(r["person"] == c["person"] for r in self.rows):
             return [], "Already in your XI"
-        if (self.fmt == "IPL" and OVERSEAS(c)
-                and sum(map(OVERSEAS, others_rows)) >= MAX_OVERSEAS_IPL):
+        if len(self.picks) >= 11:
+            return [], "Your XI is full"
+        if self.taken_from(i) >= MAX_PER_SPIN:
+            return [], f"{MAX_PER_SPIN} from this spin already"
+        if self.fmt == "IPL" and OVERSEAS(c) and sum(map(OVERSEAS, self.rows)) >= MAX_OVERSEAS_IPL:
             return [], "Overseas limit reached"
-        taken = {p["slot"] for p in others}
-        used = {r["person"] for r in others_rows} | {c["person"]}
-        current = self.picks[i]["slot"] if self.picks[i] else None
-        order = ([current] if current else []) + preference(c) + c["slots"]
+        board = self.board()
+        used = self._used() | {c["person"]}
         out = []
-        for slot in dict.fromkeys(order):
-            if slot in taken:
+        for slot in dict.fromkeys(preference(c) + c["slots"]):
+            if board[slot - 1] is not None:
                 continue
-            trial = list(self.picks)
-            trial[i] = {"id": c["id"], "slot": slot}
-            board = self._trial_board(trial, i, c)
-            if fits(c, slot, board) and completable(board, self._pending(trial), used):
+            trial_board = list(board)
+            trial_board[slot - 1] = c
+            trial = self.picks + [{"spin": i, "id": c["id"], "slot": slot}]
+            if fits(c, slot, trial_board) and completable(trial_board, self._pending(trial), used):
                 out.append(slot)
         if not out:
             return [], "No room for this role in your XI" if c["slots"] else "Can't bat anywhere"
         return out, None
 
-    def _trial_board(self, picks: list[dict | None], i: int, c: dict) -> Board:
-        out: Board = [None] * 11
-        for j, p in enumerate(picks):
-            if p:
-                out[p["slot"] - 1] = c if j == i else self.rows[j]
-        return out
-
-    def pick(self, i: int, pid: str, slot: int | None) -> list[dict | None]:
+    def pick(self, i: int, pid: str, slot: int | None) -> list[dict]:
         if not 0 <= i < self.revealed:
             raise DraftError("That spin hasn't been revealed yet.")
+        if i != self.current:
+            raise DraftError("That spin is locked: you can only pick from your latest spin.")
         c = next((x for x in self.spins[i]["candidates"] if x["id"] == pid), None)
         if c is None:
             raise DraftError("That player isn't on this spin's list.")
@@ -127,42 +191,39 @@ class Draft:
             raise DraftError(why)
         if slot is not None and slot not in options:
             raise DraftError(f"{c['name']} can't bat at {slot} without leaving your XI impossible to finish.")
-        out = list(self.picks)
-        out[i] = {"id": pid, "slot": slot or options[0]}
-        return out
+        return self.picks + [{"spin": i, "id": pid, "slot": slot or options[0]}]
 
-    def remove(self, i: int) -> list[dict | None]:
-        if not 0 <= i < len(self.picks) or self.picks[i] is None:
-            raise DraftError("Nothing picked from that spin.")
-        out = list(self.picks)
-        out[i] = None
-        return out
+    def remove(self, pid: str) -> list[dict]:
+        k = next((k for k, p in enumerate(self.picks) if p["id"] == pid), None)
+        if k is None:
+            raise DraftError("That player isn't in your XI.")
+        if self.picks[k]["spin"] != self.current:
+            raise DraftError("Players from earlier spins are locked in.")
+        return self.picks[:k] + self.picks[k + 1:]
 
     # -------------------------------------------------------------- moving
 
-    def moved(self, src: int, dst: int) -> list[dict | None] | None:
+    def moved(self, src: int, dst: int) -> list[dict] | None:
         """Picks after moving the player at slot ``src`` to ``dst`` (swapping if
         occupied), or None if that breaks a rule or strands the remaining spins."""
         if src == dst:
             return None
-        a = next((i for i, p in enumerate(self.picks) if p and p["slot"] == src), None)
+        a = next((k for k, p in enumerate(self.picks) if p["slot"] == src), None)
         if a is None:
             return None
-        b = next((i for i, p in enumerate(self.picks) if p and p["slot"] == dst), None)
+        b = next((k for k, p in enumerate(self.picks) if p["slot"] == dst), None)
         out = list(self.picks)
         out[a] = {**out[a], "slot": dst}
         if b is not None:
             out[b] = {**out[b], "slot": src}
         board: Board = [None] * 11
-        for j, p in enumerate(out):
-            if p:
-                board[p["slot"] - 1] = self.rows[j]
+        for p, r in zip(out, self.rows):
+            board[p["slot"] - 1] = r
         if not all(p is None or fits(p, k + 1, board) for k, p in enumerate(board)):
             return None
-        used = {r["person"] for r in self.rows if r}
-        return out if completable(board, self._pending(out), used) else None
+        return out if completable(board, self._pending(out), self._used()) else None
 
-    def move(self, src: int, dst: int) -> list[dict | None]:
+    def move(self, src: int, dst: int) -> list[dict]:
         out = self.moved(src, dst)
         if out is None:
             raise DraftError("That move would break the batting-order rules.")
@@ -172,38 +233,40 @@ class Draft:
 
     def status(self) -> dict:
         board = self.board()
-        chosen = [r for r in self.rows if r]
-        overseas = sum(map(OVERSEAS, chosen))
+        overseas = sum(map(OVERSEAS, self.rows))
         keeper_top6 = any(p and p["role"] == "WK" for p in board[:KEEPER_SLOT])
         all_fit = all(p is None or fits(p, k + 1, board) for k, p in enumerate(board))
-        ready = (len(chosen) == 11 and keeper_top6 and all_fit
+        ready = (len(self.rows) == 11 and keeper_top6 and all_fit
                  and (self.fmt != "IPL" or overseas <= MAX_OVERSEAS_IPL))
-        return {"picked": len(chosen), "openers": sum(1 for p in board[:2] if p),
+        return {"picked": len(self.rows), "openers": sum(1 for p in board[:2] if p),
                 "keeper_top6": keeper_top6, "overseas": overseas if self.fmt == "IPL" else None,
                 "ready": ready}
 
     def view(self) -> dict:
-        """What the browser may see: revealed spins (candidates with their legal
-        slots), the batting order with legal move targets, and the rules."""
+        """What the browser may see: revealed spins (the open one's candidates with
+        their legal slots), the batting order with legal move targets, and the rules."""
         board = self.board()
         spins = []
         for i, s in enumerate(self.spins[: self.revealed]):
             cands = []
             for c in s["candidates"]:
-                options, why = self.options(i, c)
+                options, why = self.options(i, c) if i == self.current else ([], "Spin locked")
                 cands.append({**{k: v for k, v in c.items() if k != "value"}, "options": options, "why": why})
             spins.append({"spin": s["spin"], "era": s["era"], "side": s["side"], "candidates": cands,
-                          "pick": self.picks[i]})
+                          "open": i == self.current,
+                          "picks": [{"id": p["id"], "slot": p["slot"]} for p in self.picks if p["spin"] == i]})
         lineup = []
         for pos in SLOTS:
             p = board[pos["slot"] - 1]
-            i = next((j for j, x in enumerate(self.picks) if x and x["slot"] == pos["slot"]), None)
-            lineup.append({**pos, "spin": i + 1 if i is not None else None,
-                           "player": {k: v for k, v in p.items() if k != "value"} if p else None,
+            k = next((k for k, x in enumerate(self.picks) if x["slot"] == pos["slot"]), None)
+            lineup.append({**pos, "spin": self.picks[k]["spin"] + 1 if k is not None else None,
+                           "player": {kk: v for kk, v in p.items() if kk != "value"} if p else None,
+                           "locked": k is not None and self.picks[k]["spin"] != self.current,
                            "targets": [t for t in range(1, 12) if p and self.moved(pos["slot"], t)]})
-        return {"revealed": self.revealed, "total": len(self.spins), "spins": spins, "lineup": lineup,
-                "can_spin": self.revealed < len(self.spins) and not self.waiting,
-                "waiting": self.waiting, "status": self.status()}
+        block = self.spin_block()
+        return {"revealed": self.revealed, "total": len(self.spins), "max_per_spin": MAX_PER_SPIN,
+                "spins": spins, "lineup": lineup, "can_spin": block is None,
+                "spin_block": None if self.revealed >= len(self.spins) else block, "status": self.status()}
 
 
 def reel(conn, fmt: str) -> dict:

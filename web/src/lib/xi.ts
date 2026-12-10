@@ -60,12 +60,17 @@ export interface RevealedSpin {
   era: string;
   side: string;
   candidates: DraftCandidate[];
-  pick: { id: string; slot: number } | null;
+  /** Only the latest spin is open; spinning again locks it. */
+  open: boolean;
+  /** Players taken from this spin (up to max_per_spin). */
+  picks: { id: string; slot: number }[];
 }
 
 export interface LineupSlot extends Position {
   spin: number | null;
   player: Candidate | null;
+  /** Taken from an earlier spin: can move in the order, can't be put back. */
+  locked: boolean;
   /** Slots this player may move to (swapping with whoever is there). */
   targets: number[];
 }
@@ -84,7 +89,9 @@ export interface DraftView {
   spins: RevealedSpin[];
   lineup: LineupSlot[];
   can_spin: boolean;
-  waiting: boolean;
+  /** Why you can't spin again right now (null if you can, or all spins are out). */
+  spin_block: string | null;
+  max_per_spin: number;
   /** Your chosen captain (a pick), and who leads if you don't choose. */
   captain: string | null;
   captain_auto: string | null;
@@ -268,7 +275,8 @@ export const xiApi = {
   spin: (id: string) => call<DraftView>(`${draftPath(id)}/spin`, post()),
   pick: (id: string, spin: number, player: string, slot?: number) =>
     call<DraftView>(`${draftPath(id)}/pick`, post({ spin, player, slot })),
-  unpick: (id: string, spin: number) => call<DraftView>(`${draftPath(id)}/pick/${spin}`, { method: "DELETE" }),
+  unpick: (id: string, player: string) =>
+    call<DraftView>(`${draftPath(id)}/pick/${encodeURIComponent(player)}`, { method: "DELETE" }),
   move: (id: string, from: number, to: number) => call<DraftView>(`${draftPath(id)}/move`, post({ from, to })),
   captain: (id: string, player: string | null) => call<DraftView>(`${draftPath(id)}/captain`, post({ player })),
   play: (id: string) => call<{ slug: string; rival: string | null }>(`${draftPath(id)}/play`, post()),

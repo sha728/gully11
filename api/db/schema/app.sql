@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS xi_challenges (
     format      text NOT NULL,
     seed        bigint NOT NULL,
     daily       date,                       -- set when played as the daily challenge
-    picks       jsonb NOT NULL,             -- {"ids": spin order, "slots": batting position of each}
+    picks       jsonb NOT NULL,             -- {"ids", "slots": batting position of each, "spin_of": spin (1-11) of each; older: one per spin, in order}
     xi          jsonb NOT NULL,             -- the XI as drafted, in batting order
     opponent    text NOT NULL,
     result      jsonb NOT NULL,             -- won / lost / drawn / tied + verdict
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS xi_drafts (
     daily       date,
     rival       text,                       -- challenge slug being chased, if any
     revealed    integer NOT NULL DEFAULT 0,
-    picks       jsonb NOT NULL,             -- 11 entries: null or {"id", "slot"}
+    picks       jsonb NOT NULL,             -- [{"spin" (0-10), "id", "slot"}]; older drafts: 11 entries, null or {"id", "slot"}
     challenge   text,                       -- slug once played
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 const STEPS = [
   ["Spin", "Hit spin eleven times. Each lands on a decade and a nation, or an IPL franchise and era."],
-  ["Draft", "Take one player per spin and set the batting order: openers at the top, the keeper in the top six, spinners and all-rounders at 7–8, bowlers at the tail."],
+  ["Draft", "Take up to four players from a spin, or pass, eleven in all: a spin locks once you move on. Set the batting order: openers at the top, the keeper in the top six, spinners and all-rounders at 7–8, bowlers at the tail."],
   ["Play", "Watch five matches against the Greats, ball by ball, on the same engine as the rest of the site."],
 ] as const;
 

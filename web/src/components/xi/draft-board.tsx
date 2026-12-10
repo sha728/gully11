@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsDownUpIcon, CheckIcon, CircleIcon, CrosshairIcon, CrownSimpleIcon, SpinnerGapIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowsDownUpIcon, CheckIcon, CircleIcon, CrosshairIcon, CrownSimpleIcon, LockSimpleIcon, SpinnerGapIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +31,8 @@ function range(slots: number[]): string {
  * The draft is held by the API: this board shows what it returns and sends each
  * spin, pick and move back. Spins arrive only as they are revealed, and the legal
  * slots for each candidate and move come from the server, which checks them
- * against spins the browser never sees.
+ * against spins the browser never sees. Up to four players from a spin, eleven in
+ * all; only the latest spin is open, and spinning again locks it.
  */
 export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Challenge | null }) {
   const router = useRouter();
@@ -111,11 +112,11 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
   }
 
   function remove(slot: number) {
-    const spinNo = d.lineup[slot - 1].spin;
-    if (!spinNo) return;
+    const here = d.lineup[slot - 1];
+    if (!here.player || here.locked) return;
     setMoving(null);
-    setView(spinNo - 1);
-    act(() => xiApi.unpick(d.id, spinNo));
+    if (here.spin) setView(here.spin - 1);
+    act(() => xiApi.unpick(d.id, here.player!.id));
   }
 
   async function play() {
@@ -135,6 +136,8 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
   const shown = view !== null && view < d.spins.length ? d.spins[view] : null;
   const captainId = d.captain ?? d.captain_auto;
   const latest = d.spins[d.spins.length - 1];
+  const nameOf = (s: (typeof d.spins)[number], id: string) => s.candidates.find((c) => c.id === id)?.name ?? id;
+  const passing = !!latest?.open && latest.picks.length === 0;
 
   return (
     <div className="space-y-6">
@@ -216,10 +219,13 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                       C
                     </button>
                   )}
-                  {p && !moving && (
+                  {p && !moving && (pos.locked ? (
+                    <span title="Locked in: taken from an earlier spin" aria-label={`${p.name} is locked in`}
+                      className="grid place-items-center px-2.5 py-3 text-muted-foreground/50"><LockSimpleIcon className="size-3.5" /></span>
+                  ) : (
                     <button type="button" aria-label={`Remove ${p.name}`} onClick={() => remove(pos.slot)} disabled={busy}
                       className="tap grid place-items-center px-2.5 py-3 text-muted-foreground hover:text-foreground"><XIcon className="size-3.5" /></button>
-                  )}
+                  ))}
                   {moving === pos.slot && (
                     <button type="button" aria-label="Cancel move" onClick={() => setMoving(null)}
                       className="tap grid place-items-center px-2.5 py-3 text-muted-foreground hover:text-foreground"><XIcon className="size-3.5" /></button>
@@ -241,7 +247,8 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
             <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
               <div className="min-w-0 flex-1 basis-56">
                 <div className="label mb-1">
-                  {rolling ? "Spinning…" : shown ? `Spin ${shown.spin} of ${d.total}` : "Eleven spins. One player from each."}
+                  {rolling ? "Spinning…" : shown ? `Spin ${shown.spin} of ${d.total}${shown.open ? "" : " · locked"}`
+                    : `Eleven spins. Up to ${d.max_per_spin} players from each.`}
                 </div>
                 <div aria-live="polite"
                   className={cn("font-display text-4xl leading-none font-black text-balance uppercase sm:text-5xl",
@@ -251,26 +258,31 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
               </div>
               {d.revealed < d.total && (
                 <Button size="lg" onClick={spin} disabled={!d.can_spin || busy} data-sound="none"
-                  title={d.waiting ? "Pick a player from your last spin first" : undefined}
+                  title={d.spin_block ?? (d.revealed === 0 ? undefined : passing ? "Take nobody from this spin and move on" : "Locks this spin in")}
                   className="h-12 w-full px-6 font-mono uppercase sm:w-auto">
                   <SpinnerGapIcon className={cn(rolling && "animate-spin")} weight="bold" />
-                  {d.revealed === 0 ? "Spin" : "Spin again"}
+                  {d.revealed === 0 ? "Spin" : passing ? "Pass, spin again" : "Spin again"}
                 </Button>
               )}
             </div>
-            {/* Spins so far: tap one to re-pick from it */}
+            {/* Spins so far: tap one to see it (only the latest is open) */}
             <div className="flex gap-1 overflow-x-auto border-t px-4 py-2 sm:px-5" aria-label="Spins">
               {Array.from({ length: d.total }, (_, i) => {
                 const s = d.spins[i];
                 return (
                   <button key={i} type="button" disabled={!s || !!rolling} onClick={() => setView(i)}
-                    aria-label={s ? `Spin ${i + 1}: ${s.era} ${s.side}` : `Spin ${i + 1}, not spun yet`}
+                    aria-label={s ? `Spin ${i + 1}: ${s.era} ${s.side}, ${s.picks.length} taken${s.open ? "" : ", locked"}` : `Spin ${i + 1}, not spun yet`}
                     aria-current={view === i ? "true" : undefined}
-                    className={cn("grid size-8 shrink-0 place-items-center border font-mono text-xs",
+                    className={cn("relative grid size-8 shrink-0 place-items-center border font-mono text-xs",
                       view === i ? "border-signal bg-signal text-signal-foreground"
-                        : s?.pick ? "border-foreground/40 bg-muted"
-                        : s ? "border-signal/60 text-foreground" : "border-dashed border-border text-muted-foreground/50")}>
-                    {s?.pick && view !== i ? <CheckIcon className="size-3" weight="bold" /> : i + 1}
+                        : s?.open ? "border-signal/60 text-foreground"
+                        : s?.picks.length ? "border-foreground/40 bg-muted"
+                        : s ? "border-border text-muted-foreground/60 line-through" : "border-dashed border-border text-muted-foreground/50")}>
+                    {i + 1}
+                    {s && s.picks.length > 0 && (
+                      <span className={cn("absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full text-[9px] font-bold",
+                        view === i ? "bg-foreground text-background" : "bg-signal text-signal-foreground")}>{s.picks.length}</span>
+                    )}
                   </button>
                 );
               })}
@@ -281,9 +293,13 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
             <>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-sm text-muted-foreground">
-                  {shown.pick ? `You took ${shown.candidates.find((c) => c.id === shown.pick!.id)?.name}. Pick someone else to swap.`
-                    : "Pick one player from this spin."}
-                  {aim ? ` They'll bat at ${aim} if they can.` : ""}
+                  {!shown.open ? (shown.picks.length
+                      ? `Locked in: ${shown.picks.map((p) => nameOf(shown, p.id)).join(", ")}.`
+                      : "You passed on this spin.")
+                    : status.picked >= 11 ? "Your XI is full."
+                    : shown.picks.length >= d.max_per_spin ? `That's ${d.max_per_spin} from this spin, the most you can take.`
+                    : `Take up to ${d.max_per_spin} from this spin${shown.picks.length ? ` (${shown.picks.length} taken)` : ""}, or none. Spinning again locks them in.`}
+                  {shown.open && aim ? ` The next one bats at ${aim} if they can.` : ""}
                 </span>
                 <span className="label normal-case tracking-normal">Figures from that era; legends show career totals</span>
               </div>
@@ -302,13 +318,15 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                   </thead>
                   <tbody className="font-mono tnum">
                     {shown.candidates.map((c) => {
-                      const mine = shown.pick?.id === c.id;
+                      const mine = shown.picks.find((p) => p.id === c.id);
                       const lands = aim && c.options.includes(aim) ? aim : c.options[0];
                       return (
-                        <tr key={c.id} className={cn("border-b last:border-0", mine && "bg-signal-soft", c.why && !mine && "opacity-45")}>
+                        <tr key={c.id} className={cn("border-b last:border-0", mine && "bg-signal-soft", c.why && !mine && "opacity-45",
+                          c.greats && "bg-muted/60")}>
                           <td className="px-1 sm:px-2 py-2 font-sans">
                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                               <span className="mr-0.5 font-semibold">{c.name}</span>
+                              {c.greats && <Badge variant="outline" className="border-foreground/40 font-mono text-[9px] uppercase">In the Greats XI</Badge>}
                               {c.kind === "legend" && <Badge className="bg-signal font-mono text-[9px] text-signal-foreground">Legend</Badge>}
                               {c.opener && <Badge variant="secondary" className="font-mono text-[9px]">Opener</Badge>}
                               {c.captaincy && c.captaincy.matches >= 5 && (
@@ -327,10 +345,11 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                           <td className="px-1 sm:px-2 text-right">{fmt(c.wickets)}</td>
                           <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bowl_econ, 2)}</td>
                           <td className="px-1 sm:px-2 py-1.5 text-right">
-                            <Button size="sm" variant={mine ? "default" : "outline"} disabled={!!c.why || mine || busy} data-sound="pick"
-                              title={c.why ?? (mine ? undefined : `Bats at ${lands}`)}
-                              onClick={() => pick(c, shown.spin)} className="font-mono text-[11px] uppercase">
-                              {mine ? <><CheckIcon />{shown.pick!.slot}</> : c.why ? "—" : "Pick"}
+                            <Button size="sm" variant={mine ? "default" : "outline"} disabled={mine ? !shown.open || busy : !!c.why || busy}
+                              data-sound="pick"
+                              title={mine ? (shown.open ? `Bats at ${mine.slot}. Tap to put back.` : `Bats at ${mine.slot}`) : c.why ?? `Bats at ${lands}`}
+                              onClick={() => (mine ? remove(mine.slot) : pick(c, shown.spin))} className="font-mono text-[11px] uppercase">
+                              {mine ? <><CheckIcon />{mine.slot}</> : c.greats ? "Greats" : c.why ? "—" : "Pick"}
                             </Button>
                           </td>
                         </tr>
@@ -343,7 +362,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
           ) : !rolling && (
             <div className="grid min-h-48 place-items-center border border-dashed p-8 text-center text-sm text-muted-foreground">
               <div className="max-w-sm space-y-2">
-                <p>Each spin lands on an era and a {XI_COPY[format].unit}. Pick one player from it, then spin again.</p>
+                <p>Each spin lands on an era and a {XI_COPY[format].unit}. Take up to {d.max_per_spin} players from it, or pass, then spin again. A spin locks once you move on.</p>
                 <p className="font-mono text-[11px]">Openers open, the keeper bats in the top six, spinners and all-rounders at 7–8, bowlers at the tail.</p>
               </div>
             </div>
@@ -356,8 +375,8 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
           {error ? <span className="text-destructive">{error}</span>
             : status.ready ? <span>Ready. Five matches against the {XI_COPY[format].title} Greats.</span>
             : <span className="text-muted-foreground">
-                {d.waiting && latest && !latest.pick ? "Pick a player from this spin, then spin again."
-                  : status.picked < 11 ? `${11 - status.picked} to pick.`
+                {status.picked < 11 && !d.can_spin && d.spin_block && d.revealed < d.total ? d.spin_block
+                  : status.picked < 11 ? `${11 - status.picked} to pick, ${d.total - d.revealed} spin${d.total - d.revealed === 1 ? "" : "s"} to come.`
                   : !status.keeper_top6 ? "Your keeper has to bat in the top six."
                   : "Too many overseas players."}
               </span>}
@@ -409,3 +428,4 @@ function CaptainLine({ lineup, chosen, captainId, format }: { lineup: LineupSlot
     </div>
   );
 }
+

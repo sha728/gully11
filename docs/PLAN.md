@@ -153,13 +153,13 @@ Every IPL rule lives in a `rules.json` per mode, never in code, so a rule change
 A seeded spin-and-draft game that runs entirely on the shared simulator.
 
 1. Pick a format: Test, ODI, T20I or IPL.
-2. **Spin:** the app draws an era (e.g. 1990s) and a nation (or an IPL franchise) from a seeded random generator. You get 11 spins, one per slot.
-3. **Draft:** for each spin, choose one eligible player from a list sorted by a rating. Role rules: exactly 1 keeper, at least 5 bowling options, at most 4 overseas for IPL mode.
-4. **Play:** a 5-match series against a fixed World XI for that format. Watch it ball by ball or skip to scorecards.
+2. **Spin:** the app draws an era (e.g. 1990s) and a nation (or an IPL franchise) from a seeded random generator. You get 11 spins.
+3. **Draft:** take up to 4 eligible players from a spin, or none, 11 players in all. Only the latest spin is open: spinning again locks it, and you can only spin on if the spins left can still fill your XI. Role rules: exactly 1 keeper, at least 5 bowling options, at most 4 overseas for IPL mode.
+4. **Play:** a 5-match series against the Greats for that format. Watch it ball by ball or skip to scorecards.
 5. **Share:** a link with the seed and your picks; a friend gets the same spins and tries to beat your series result.
 6. **Daily challenge:** one seed per day per format, same for every player, results on a daily leaderboard (nickname only).
 
-**World XI** per format is a curated list stored in config so it can be changed without code. Legends from `legends.csv` appear only in eras before 2001; later eras use Cricsheet-derived ratings.
+**The Greats** change with every draw (seeded like the spins, so a daily challenge or a shared draw faces the same side). Each is built from the format's best careers, ranked on quality damped for short careers: two openers, three batters, a keeper, an all-rounder, a spinner and three quicks, each drawn from the top few of their kind. The side is never listed during the draft: the only way to spot a Great is that they're greyed out and marked "In the Greats XI" in a spin, and they can't be picked. Legends from `legends.csv` appear only in eras before 2001; later eras use Cricsheet-derived ratings.
 
 ## Stats and analytics
 

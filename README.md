@@ -52,7 +52,16 @@ uv run python scripts/validate_sim.py --fit 2024 2025 --years 2026 2026   # simu
 cd ../web
 npm run dev                                      # http://localhost:3000: search, player, compare, venue pages
 npm run preview                                  # production build + server: much faster for just using the app
+npm run e2e                                      # browser tests (Playwright) against the API and loaded Postgres
 ```
+
+**End-to-end tests** (`web/e2e`) drive the real app in Chromium: every top-level page on a
+desktop and a phone screen (loads, no errors, no sideways scroll), player search, an XI
+draft through to a played series and its share link, the 4-per-spin and locking rules, a
+Great refused in a spin, a friend chasing your XI on the same spins, and an auction room a
+friend joins. They start their own API on port 8010 and a production build of the web app
+on 3010 (in `.next-e2e`), so a dev server on 8000/3000 is left alone; if something is
+already on 8010/3010 they reuse it. First time only: `npx playwright install chromium`.
 
 **Nationality.** A player's country is the side they played internationals for in
 Cricsheet. Where there's none (uncapped players, and Afghanistan, which Cricsheet
@@ -80,8 +89,8 @@ The dev site runs on Vercel (web), Render (API) and Neon (Postgres), all on free
   data downloads, so it stays fast.
 - **Integration** (`.github/workflows/integration.yml`, weekly and on demand): runs the
   whole pipeline into a Postgres service, then the API tests with `REQUIRE_DB=1` (missing
-  data fails instead of skipping) and an informational simulator check against the latest
-  IPL season.
+  data fails instead of skipping), the end-to-end browser tests (report uploaded on
+  failure) and an informational simulator check against the latest IPL season.
   - cricsheet.org challenges CI servers, so the workflow reads the newest `data-YYYY-MM-DD`
     [release](https://github.com/sha728/gully11/releases) of this repo: the same two
     Cricsheet files, published from a normal machine.

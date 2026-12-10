@@ -11,12 +11,12 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import random
 import zlib
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
 
 from ..settings import settings
 from ..sim import captaincy
@@ -85,7 +85,13 @@ SLOTS = [
 ]
 KEEPER_SLOT = 6
 
-WORLD_XI = json.loads((Path(__file__).parent / "world_xi.json").read_text())
+# The Greats: a fresh all-time XI for every draw, from the format's best careers.
+# Career minimums (matches, runs to count as a batter, wickets as a bowler), and
+# the matches a career needs before its score stops being discounted.
+GREATS_MIN = {"Test": (25, 2000, 100), "ODI": (50, 2500, 100), "T20I": (30, 900, 35), "IPL": (50, 1500, 50)}
+GREATS_FULL = {"Test": 80, "ODI": 150, "T20I": 70, "IPL": 120}
+# The side, in batting order: (bucket, how many, drawn from the top N of that bucket).
+GREATS_SHAPE = [("open", 2, 6), ("bat", 3, 8), ("wk", 1, 4), ("ar", 1, 5), ("spin", 1, 5), ("pace", 3, 7)]
 
 
 class DraftError(ValueError):
@@ -280,14 +286,122 @@ def _draw(conn, fmt: str, seed: int) -> list[dict]:
     if fmt not in FORMATS:
         raise DraftError(f"Unknown format {fmt!r}")
     combos = viable_combos(conn, fmt)
+    taken = {g["person"] for g in greats(conn, fmt, seed)}
     for attempt in range(50):
         rng = _rng(fmt, seed, attempt)
         picks = [rng.choice(combos) for _ in range(11)]
-        lists = [candidates(conn, fmt, era, unit) for era, unit in picks]
-        if _feasible(lists):
+        # Anyone playing for the Greats stays on the list, marked, but can't be picked.
+        lists = [[{**c, "greats": c["person"] in taken} for c in candidates(conn, fmt, era, unit)]
+                 for era, unit in picks]
+        if _feasible([[c for c in cands if not c["greats"]] for cands in lists]):
             return [{"spin": i + 1, "era": era, "side": unit, "candidates": c}
                     for i, ((era, unit), c) in enumerate(zip(picks, lists))]
     raise RuntimeError("no feasible spin set found")  # practically unreachable
+
+
+# ------------------------------------------------------------------ the Greats
+
+def greats_name(fmt: str) -> str:
+    return f"{fmt} Greats"
+
+
+_GREATS_POOL: dict[str, list[dict]] = {}
+
+
+def greats_pool(conn, fmt: str) -> list[dict]:
+    """Every career good enough for the Greats in a format, scored (cached per process).
+
+    Batting: average (T20: average x strike rate / 100). Bowling: 100 / average in
+    Tests, 1000 / (average x economy) otherwise. Both discounted for short careers
+    (square root of the share of a full career). All-rounders: the two added, each
+    against the tenth-best specialist. Tests and ODIs include the pre-2001 legends;
+    nation formats only the full members the spins draw from."""
+    if fmt in _GREATS_POOL:
+        return _GREATS_POOL[fmt]
+    spec, (m_min, r_min, w_min) = FORMATS[fmt], GREATS_MIN[fmt]
+    rows: dict[str, dict] = {}
+    for r in conn.execute(
+            """SELECT f.*, p.name, p.full_name, p.role, p.country, p.bowling_style,
+                      coalesce(o.opened, 0) AS opened, coalesce(o.innings, 0) AS opened_of
+               FROM player_format_stats f JOIN players p ON p.id = f.player_id
+               LEFT JOIN player_opening o ON o.player_id = f.player_id AND o.format = f.format
+               WHERE f.format = %s AND f.matches >= %s""", (fmt, m_min)).fetchall():
+        rows[r["player_id"]] = {
+            "id": r["player_id"], "person": r["player_id"], "name": r["full_name"] or r["name"], "kind": "modern",
+            "role": r["role"], "country": r["country"], "matches": r["matches"], "runs": r["runs"],
+            "bat_avg": r["bat_avg"], "bat_sr": r["bat_sr"], "wickets": r["wickets"], "bowl_avg": r["bowl_avg"],
+            "bowl_econ": r["bowl_econ"],
+            "opener": r["opened"] >= OPENER_MIN_INNINGS and r["opened"] >= OPENER_MIN_SHARE * r["opened_of"],
+            "spinner": r["bowling_style"] == "spin"}
+    if fmt in ("Test", "ODI"):
+        for r in conn.execute("SELECT * FROM legends WHERE format = %s AND matches >= %s", (fmt, m_min)).fetchall():
+            person = r["cricsheet_id"] or r["id"]
+            rows[person] = {      # a legend's full career replaces their partial Cricsheet one
+                "id": r["id"], "person": person, "name": r["name"], "kind": "legend", "role": r["role"],
+                "country": r["country"], "matches": r["matches"], "runs": r["runs"], "bat_avg": r["bat_avg"],
+                "bat_sr": r["bat_sr"], "wickets": r["wickets"], "bowl_avg": r["bowl_avg"],
+                "bowl_econ": r["bowl_econ"], "opener": bool(r["opener"]),
+                "spinner": any(t in (r["bowling_type"] or "") for t in SPIN_TYPES)}
+    out = list(rows.values())
+    if spec.unit == "nation":     # a missing country is a data gap (e.g. Afghanistan), not an associate
+        out = [c for c in out if c["country"] in FULL_MEMBERS or c["country"] is None]
+    t20 = spec.stats == "T20"
+    for c in out:
+        damp = math.sqrt(min(1.0, c["matches"] / GREATS_FULL[fmt]))
+        c["bat_score"] = ((c["bat_avg"] * (c["bat_sr"] or 0) / 100 if t20 else c["bat_avg"]) * damp
+                          if (c["runs"] or 0) >= r_min and c["bat_avg"] else None)
+        c["bowl_score"] = ((100 / c["bowl_avg"] if fmt == "Test" else 1000 / (c["bowl_avg"] * (c["bowl_econ"] or 6)))
+                           * damp if (c["wickets"] or 0) >= w_min and c["bowl_avg"] else None)
+        c["spinner"] = c["spinner"] and c["role"] in ("BOWL", "AR")
+        c["slots"] = eligible_slots(c)
+        c["captaincy"] = captaincy.summary(c["id"], fmt) or captaincy.summary(c["person"], fmt)
+
+    def tenth(key: str, roles: tuple) -> float:
+        xs = sorted((c[key] for c in out if c[key] and c["role"] in roles), reverse=True)
+        return xs[min(9, len(xs) - 1)] if xs else 1.0
+
+    bat_ref, bowl_ref = tenth("bat_score", ("BAT", "WK")), tenth("bowl_score", ("BOWL",))
+    for c in out:
+        c["ar_score"] = (c["bat_score"] / bat_ref + c["bowl_score"] / bowl_ref
+                         if c["role"] == "AR" and c["bat_score"] and c["bowl_score"] else None)
+    _GREATS_POOL[fmt] = out
+    return out
+
+
+_GREATS_BUCKETS = {
+    "open": ("bat_score", lambda c: c["opener"] and c["role"] in ("BAT", "WK")),
+    "bat": ("bat_score", lambda c: c["role"] == "BAT"),
+    "wk": ("bat_score", lambda c: c["role"] == "WK"),
+    "ar": ("ar_score", lambda c: True),
+    "spin": ("bowl_score", lambda c: c["spinner"]),
+    "pace": ("bowl_score", lambda c: c["role"] == "BOWL" and not c["spinner"]),
+}
+_GREATS_CACHE: dict[tuple[str, int], list[dict]] = {}
+
+
+def greats(conn, fmt: str, seed: int) -> list[dict]:
+    """The Greats for one draw, in batting order (each row has its ``slot``): two
+    openers, three batters, a keeper at 6, an all-rounder at 7, a spinner at 8 and
+    three quicks, each drawn at random from the very best in their bucket. Seeded
+    by the draw, so everyone with the same spins faces the same side."""
+    key = (fmt, seed)
+    if key not in _GREATS_CACHE:
+        if len(_GREATS_CACHE) >= SPIN_CACHE_SIZE:
+            _GREATS_CACHE.pop(next(iter(_GREATS_CACHE)))
+        pool = greats_pool(conn, fmt)
+        rng = _rng(fmt, seed, "greats")
+        side: list[dict] = []
+        overseas = lambda c: bool(c.get("country")) and c["country"] != "India"  # noqa: E731
+        for bucket, n, top in GREATS_SHAPE:
+            score, ok = _GREATS_BUCKETS[bucket]
+            for _ in range(n):            # one at a time, so each draw respects the ones before
+                taken = {c["person"] for c in side}
+                full = fmt == "IPL" and sum(map(overseas, side)) >= MAX_OVERSEAS_IPL
+                ranked = sorted((c for c in pool if c[score] is not None and ok(c) and c["person"] not in taken
+                                 and not (full and overseas(c))), key=lambda c: -c[score])
+                side.append(rng.choice(ranked[:top]))
+        _GREATS_CACHE[key] = [{**c, "slot": i + 1} for i, c in enumerate(side)]
+    return _GREATS_CACHE[key]
 
 
 def daily_seed(fmt: str, day: date) -> int:
@@ -322,6 +436,8 @@ def validate(conn, fmt: str, seed: int, picks: list[str], slots: list[int],
         match = next((c for c in spin["candidates"] if c["id"] == pid), None)
         if match is None:
             raise DraftError(f"Spin {spin['spin']}: {pid} isn't on the {spin['era']} {spin['side']} list.")
+        if match.get("greats"):
+            raise DraftError(f"{match['name']} plays for the Greats.")
         if slot not in match["slots"]:
             raise DraftError(f"{match['name']} can't bat at {slot} ({SLOTS[slot - 1]['label'].lower()}).")
         rows.append({**match, "slot": slot})
@@ -414,11 +530,14 @@ def profiles(conn, fmt: str, ids: list[str], recent: bool = False) -> dict[str, 
     return out
 
 
-def world_xi(conn, fmt: str) -> Team:
-    cfg = WORLD_XI[fmt]
-    prof = profiles(conn, fmt, cfg["players"])
-    cap = cfg.get("captain") or captaincy.best(cfg["players"], fmt)
-    return Team(cfg["name"], [prof[i] for i in cfg["players"]], keeper=cfg["keeper"],
+def world_xi(conn, fmt: str, seed: int) -> Team:
+    """The Greats for a draw as a Team, led by their best captaincy record."""
+    side = greats(conn, fmt, seed)
+    ids = [c["id"] for c in side]
+    prof = profiles(conn, fmt, ids)
+    keeper = next(c["id"] for c in side if c["role"] == "WK")
+    cap = captaincy.best(ids, fmt)
+    return Team(greats_name(fmt), [prof[i] for i in ids], keeper=keeper,
                 captain=cap, captaincy=captaincy.rating(cap, fmt) if cap else 0.0)
 
 
@@ -448,7 +567,7 @@ def _sides(conn, fmt: str, seed: int, picks: list[str], slots: list[int], name: 
         captain = captaincy.best(picks, fmt) or ordered[0]["id"]
     mine = Team(name, [prof[r["id"]] for r in ordered], keeper=keeper,
                 captain=captain, captaincy=captaincy.rating(captain, fmt))
-    return ordered, mine, world_xi(conn, fmt), captain
+    return ordered, mine, world_xi(conn, fmt, seed), captain
 
 
 def _match_seed(fmt: str, seed: int, i: int) -> int:

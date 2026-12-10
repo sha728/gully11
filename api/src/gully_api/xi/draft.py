@@ -62,7 +62,7 @@ def completable(board: Board, pending: list[tuple[dict, int]], used: set[str]) -
             continue
         pools = Counter(
             tuple(s for s in empty if s in c["slots"] and (s != KEEPER_SLOT or c["role"] == "WK" or keeper_above))
-            for c in spin["candidates"] if c["person"] not in used)
+            for c in spin["candidates"] if c["person"] not in used and not c.get("greats"))
         pools.pop((), None)
         if not pools:
             continue
@@ -155,6 +155,8 @@ class Draft:
         """Slots ``c`` (from spin ``i``) could take now, in preference order, or why none."""
         if i != self.current:
             return [], "Spin locked"
+        if c.get("greats"):
+            return [], "In the Greats XI"
         if any(r["person"] == c["person"] for r in self.rows):
             return [], "Already in your XI"
         if len(self.picks) >= 11:

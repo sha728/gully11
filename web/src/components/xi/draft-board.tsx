@@ -321,10 +321,12 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                       const mine = shown.picks.find((p) => p.id === c.id);
                       const lands = aim && c.options.includes(aim) ? aim : c.options[0];
                       return (
-                        <tr key={c.id} className={cn("border-b last:border-0", mine && "bg-signal-soft", c.why && !mine && "opacity-45")}>
+                        <tr key={c.id} className={cn("border-b last:border-0", mine && "bg-signal-soft", c.why && !mine && "opacity-45",
+                          c.greats && "bg-muted/60")}>
                           <td className="px-1 sm:px-2 py-2 font-sans">
                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                               <span className="mr-0.5 font-semibold">{c.name}</span>
+                              {c.greats && <Badge variant="outline" className="border-foreground/40 font-mono text-[9px] uppercase">In the Greats XI</Badge>}
                               {c.kind === "legend" && <Badge className="bg-signal font-mono text-[9px] text-signal-foreground">Legend</Badge>}
                               {c.opener && <Badge variant="secondary" className="font-mono text-[9px]">Opener</Badge>}
                               {c.captaincy && c.captaincy.matches >= 5 && (
@@ -347,7 +349,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                               data-sound="pick"
                               title={mine ? (shown.open ? `Bats at ${mine.slot}. Tap to put back.` : `Bats at ${mine.slot}`) : c.why ?? `Bats at ${lands}`}
                               onClick={() => (mine ? remove(mine.slot) : pick(c, shown.spin))} className="font-mono text-[11px] uppercase">
-                              {mine ? <><CheckIcon />{mine.slot}</> : c.why ? "—" : "Pick"}
+                              {mine ? <><CheckIcon />{mine.slot}</> : c.greats ? "Greats" : c.why ? "—" : "Pick"}
                             </Button>
                           </td>
                         </tr>
@@ -426,3 +428,4 @@ function CaptainLine({ lineup, chosen, captainId, format }: { lineup: LineupSlot
     </div>
   );
 }
+

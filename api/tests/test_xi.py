@@ -149,22 +149,42 @@ def test_daily_and_errors(client):
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
-def test_world_xis_obey_the_draft_rules(client, fmt):
+def test_greats_change_with_the_draw_and_obey_the_rules(client, fmt):
     from gully_api import db
     with db._pool.connection() as conn:
-        cfg = service.WORLD_XI[fmt]
-        prof = service.profiles(conn, fmt, cfg["players"])
-        rows = []
-        for pid in cfg["players"]:
-            if pid.startswith("L-"):
-                r = conn.execute("SELECT cricsheet_id, role, country FROM legends WHERE id = %s LIMIT 1",
-                                 (pid,)).fetchone()
-                rows.append({"person": r["cricsheet_id"] or pid, "role": r["role"], "country": r["country"]})
-            else:
-                r = conn.execute("SELECT role, country FROM players WHERE id = %s", (pid,)).fetchone()
-                rows.append({"person": pid, "role": r["role"], "country": r["country"]})
-        service.check_rules(fmt, rows)
-        assert len(prof) == 11 and cfg["keeper"] in cfg["players"]
+        sides = [service.greats(conn, fmt, seed) for seed in range(6)]
+        assert service.greats(conn, fmt, 0) == sides[0]                # same draw, same Greats
+        assert len({tuple(c["id"] for c in side) for side in sides}) > 1
+        for side in sides:
+            service.check_rules(fmt, side)
+            assert [c["slot"] for c in side] == list(range(1, 12))
+            assert all(c["slot"] in c["slots"] for c in side)            # everyone bats where they may
+        team = service.world_xi(conn, fmt, 0)
+        assert len(team.players) == 11 and team.name == f"{fmt} Greats"
+
+
+def test_the_greats_cant_be_picked(client):
+    from gully_api import db
+    d = draft(client, format="ODI", seed=31)
+    assert "greats" not in d                    # the side is never listed: only the marks give them away
+    with db._pool.connection() as conn:
+        great_ids = {c["id"] for c in service.greats(conn, "ODI", 31)}
+    # Find a spin that lists one of them: marked, never pickable.
+    for _ in range(11):
+        d = client.post(f"{X}/drafts/{d['id']}/spin").json()
+        spin = d["spins"][-1]
+        hit = next((c for c in spin["candidates"] if c["greats"]), None)
+        assert {c["id"] for c in spin["candidates"] if c["greats"]} <= great_ids
+        if hit:
+            assert hit["why"] == "In the Greats XI" and hit["options"] == []
+            r = client.post(f"{X}/drafts/{d['id']}/pick", json={"spin": spin["spin"], "player": hit["id"]})
+            assert r.status_code == 422 and "Greats" in r.json()["detail"]
+            break
+        c = next((c for c in spin["candidates"] if c["options"]), None)
+        if c:
+            d = client.post(f"{X}/drafts/{d['id']}/pick", json={"spin": spin["spin"], "player": c["id"]}).json()
+    else:
+        pytest.skip("no Great turned up in this draw's spins")
 
 
 def test_captain_choice_leads_the_series(client):

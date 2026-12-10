@@ -184,3 +184,11 @@ def test_moves_respect_positions():
     assert keeper_up is not None
     with pytest.raises(service.DraftError):
         d.move(11, 1)
+
+
+def test_a_great_is_shown_but_not_pickable():
+    spins = [spin(1, c("o1", "BAT", opener=True), dict(c("gx", "BAT", opener=True), greats=True))] + SPINS[1:]
+    d = Draft("ODI", spins, [], 1)
+    assert d.options(0, spins[0]["candidates"][1]) == ([], "In the Greats XI")
+    with pytest.raises(service.DraftError, match="Greats"):
+        d.pick(0, "gx", None)

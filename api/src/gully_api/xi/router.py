@@ -37,7 +37,7 @@ def _today() -> date:
 def formats() -> dict[str, Any]:
     """Formats with their eras, what a spin draws (nation or franchise), the opponent
     and the batting positions."""
-    return {f: {"eras": list(s.eras), "unit": s.unit, "opponent": service.WORLD_XI[f]["name"],
+    return {f: {"eras": list(s.eras), "unit": s.unit, "opponent": service.greats_name(f),
                 "positions": service.SLOTS,
                 "rules": {"keeper": "in the top six",
                           **({"overseas": f"at most {service.MAX_OVERSEAS_IPL}"} if f == "IPL" else {})}}
@@ -103,6 +103,7 @@ def _view(conn, row: dict) -> dict[str, Any]:
             # Captain: the one picked, else the best-rated captain so far (who leads if you don't choose).
             "captain": chosen, "captain_auto": captaincy.best(picked, row["format"]) if picked else None,
             **_draft(conn, row).view()}
+
 
 
 # Write endpoints commit before responding: the pooled connection's own commit

@@ -7,8 +7,8 @@ export const XI_FORMATS = ["Test", "ODI", "T20I", "IPL"] as const;
 export type XIFormat = (typeof XI_FORMATS)[number];
 
 export const XI_COPY: Record<XIFormat, { title: string; blurb: string; unit: string }> = {
-  Test: { title: "Test", blurb: "Five Tests against the Greats: Bradman, Sobers, Warne and co.", unit: "nation" },
-  ODI: { title: "ODI", blurb: "Fifty overs a side against Tendulkar, Viv Richards and Muralitharan.", unit: "nation" },
+  Test: { title: "Test", blurb: "Five Tests against an all-time XI that changes with every draw: Bradman, Sobers, Warne and co.", unit: "nation" },
+  ODI: { title: "ODI", blurb: "Fifty overs a side against the ODI Greats, a new all-time XI with every draw.", unit: "nation" },
   T20I: { title: "T20I", blurb: "Twenty overs a side against the T20I Greats.", unit: "nation" },
   IPL: { title: "IPL", blurb: "Draft franchise by franchise, four overseas at most, against the IPL Greats.", unit: "franchise" },
 };
@@ -53,6 +53,8 @@ export interface Position {
 export interface DraftCandidate extends Candidate {
   options: number[];
   why: string | null;
+  /** Plays for this draw's Greats, so can't be picked (the only way the draft reveals them). */
+  greats: boolean;
 }
 
 export interface RevealedSpin {

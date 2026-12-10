@@ -14,6 +14,7 @@ Every match takes a seed: the same seed, teams and env reproduce the same match.
 
 from __future__ import annotations
 
+import bisect
 import math
 import random
 from collections.abc import Callable
@@ -22,10 +23,13 @@ from dataclasses import dataclass, field, replace
 from .awards import player_of_match
 from .commentary import describe
 from .profiles import WICKET_ROLES, Profile, expected
-from .rates import RUNS, Env, load_env
+from .rates import RUNS, Env, load_env, wicket_context
 
 CREDITED = {"caught", "bowled", "lbw", "caught and bowled", "stumped", "hit wicket"}
 RUN_OUT_NON_STRIKER = 0.4  # share of run outs that dismiss the non-striker
+# Wicket kinds: a bowler's own record and a batter's own record are each pulled
+# toward the format's mix (for that kind of bowler) by this many wickets' worth.
+K_WICKET_KINDS = 40
 # A batter with a real bowling record (wickets in this format) gets a one-over
 # "captain's hunch" in the middle overs this often per limited-overs innings.
 PART_TIMER_CHANCE = 0.1
@@ -361,6 +365,14 @@ class _Match:
         self.commentary: list[dict] = []
         self.win_prob: list[tuple[str, float]] = []
         self._combo: dict[tuple, list[float]] = {}
+        # Getting set: outcome multipliers by balls a batter has faced (real data,
+        # measured against each batter's own record, so they average out to 1).
+        ctx = wicket_context()
+        curve = ctx["set"].get(env.family)
+        self.set_edges: list[int] = curve["edges"] if curve else []
+        self.set_factors: dict[str, list[list[float]]] = curve["factors"] if curve else {}
+        self.kind_mix: dict[str, dict[str, float]] = ctx["dismissals"].get(env.family, {})
+        self._kinds: dict[tuple, tuple[tuple, tuple]] = {}
         # Match conditions (pitch, ground size, dew): one draw per match scaling
         # boundary rates for both sides; mean 1, spread fitted in calibration.
         sd = env.conditions_sd
@@ -405,6 +417,39 @@ class _Match:
             s = sum(raw)
             v = self._combo[key] = [x / s for x in raw]
         return v
+
+    def settled(self, v: list[float], faced: int, phase: str) -> list[float]:
+        """``v`` for a batter who has faced ``faced`` balls this innings: new
+        batters play themselves in, set ones open up (see set_and_dismissals.json)."""
+        curve = self.set_factors.get(phase)
+        if not curve:
+            return v
+        f = curve[bisect.bisect_right(self.set_edges, faced) - 1]
+        w = [x * k for x, k in zip(v, f)]
+        s = sum(w)
+        return [x / s for x in w]
+
+    def credited_kind(self, bat: Profile, bowl: Profile) -> str:
+        """How a wicket credited to the bowler falls: the bowler's own mix of bowled,
+        lbw, caught... (pulled toward pace or spin bowlers' mix in this format),
+        tilted by how this batter tends to get out."""
+        key = (bat.id, bowl.id)
+        dist = self._kinds.get(key)
+        if dist is None:
+            mix = self.kind_mix
+            base = mix.get("all") or {k: 1.0 for k in CREDITED}
+            prior = mix.get(bowl.kind or "all") or base
+            n_b = sum(bowl.wicket_kinds.get(k, 0) for k in base)
+            n_o = sum(bat.out_kinds.get(k, 0) for k in base)
+            k = K_WICKET_KINDS
+            weights = {}
+            for kind, pk in prior.items():
+                own = (bowl.wicket_kinds.get(kind, 0) + k * pk) / (n_b + k)
+                tilt = ((bat.out_kinds.get(kind, 0) + k * base[kind]) / (n_o + k)) / base[kind] if base[kind] else 1.0
+                weights[kind] = own * tilt
+            total = sum(weights.values())
+            dist = self._kinds[key] = (tuple(weights), tuple(w / total for w in weights.values()))
+        return dist[0][_pick(self.rng, dist[1])]
 
     def p_first_wins(self, inn: Innings, innings_no: int) -> float:
         """P(team batting first wins), from the remaining-runs table: normal
@@ -669,6 +714,8 @@ class _Match:
                     v = self.combined(bat, bowler, phase)
                     if self.wear:
                         v = self._worn(v, innings_no)
+                    if not super_over:
+                        v = self.settled(v, line.balls, phase)
                     if super_over:
                         v = _aggression(v, self._super_over_intent(inn, target))
                     elif target is not None:
@@ -697,6 +744,8 @@ class _Match:
                         bl.balls += 1
                         if o == 0:                                   # wicket
                             kind = env.wicket_kinds[0][_pick(rng, env.wicket_kinds[1])]
+                            if kind in CREDITED:          # the bowler's wicket: how, from both players' records
+                                kind = self.credited_kind(bat, bowler)
                             out_idx = striker
                             if kind == "run out" and rng.random() < RUN_OUT_NON_STRIKER:
                                 out_idx = non_striker

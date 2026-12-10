@@ -62,6 +62,10 @@ class Profile:
     kind: str | None = None
     bat_vs: dict[str, list[float]] = field(default_factory=dict)    # 'pace' / 'spin' -> 7 factors
     bowl_vs: dict[str, list[float]] = field(default_factory=dict)   # 'L' / 'R' -> 7 factors
+    # Wickets by kind (bowled, lbw, caught, ...; see attach_dismissals): how this
+    # player gets out as a batter, and how they take wickets as a bowler.
+    out_kinds: dict[str, int] = field(default_factory=dict)
+    wicket_kinds: dict[str, int] = field(default_factory=dict)
 
     def bat_ratio(self, phase: str, env: Env) -> list[float]:
         return [p / b for p, b in zip(self.bat[phase], env.bat_base[phase])]
@@ -206,6 +210,15 @@ def attach_matchups(prof: Profile, style: dict | None, rows: list[dict]) -> Prof
     return prof
 
 
+def attach_dismissals(prof: Profile, out_rows: list[dict], wicket_rows: list[dict]) -> Profile:
+    """Count how the player gets out (player_dismissals) and how they take wickets
+    (player_wicket_kinds) over the formats of the simulated family. Rows: kind, n."""
+    for rows, into in ((out_rows, prof.out_kinds), (wicket_rows, prof.wicket_kinds)):
+        for r in rows:
+            into[r["kind"]] = into.get(r["kind"], 0) + r["n"]
+    return prof
+
+
 # ------------------------------------------------------------------ legends
 
 def _tilt(base: list[float], w_rate: float, runs_per_ball: float) -> list[float]:
@@ -299,5 +312,6 @@ def expected(vector: list[float]) -> tuple[float, float]:
     return sum(p * r for p, r in zip(vector, RUNS)), vector[0]
 
 
-__all__ = ["Profile", "from_phase_rows", "from_career", "expected", "attach_matchups", "matchup_factors",
+__all__ = ["Profile", "from_phase_rows", "from_career", "expected", "attach_matchups", "attach_dismissals",
+           "matchup_factors",
            "OUTCOMES", "SPIN_TYPES"]

@@ -9,10 +9,13 @@ Code: `api/src/gully_api/sim/`. Shared by the XI series and the post-auction sea
    `p_i ∝ (bat_i / L_bat_i) × (bowl_i / L_bowl_i) × E_i × calibration_i`.
    `L` are the baselines player rates are measured against; `E` is the environment
    being simulated (for example IPL 2024–26 scoring levels).
-3. **Chase intent**: required runs vs. par for the resources left. Behind: more
+3. **Getting set**: the outcome odds are scaled by how many balls the batter has
+   already faced (see "Getting set" below).
+4. **Chase intent**: required runs vs. par for the resources left. Behind: more
    boundaries and some extra risk. Ahead: protect wickets, rotate strike.
-4. **Byes** on otherwise-dot balls; wicket kind and fielder; strike rotation.
-5. **Match conditions**: one seeded draw per match scales boundary rates
+5. **Byes** on otherwise-dot balls; strike rotation. **Wicket kind** from the
+   bowler's and batter's own records (see "How wickets fall" below), then the fielder.
+6. **Match conditions**: one seeded draw per match scales boundary rates
    (pitch, ground size, dew).
 
 The bowling plan picks each over from the designated bowlers by phase quality.
@@ -58,6 +61,7 @@ overs in a row, and keeps the two best death bowlers' last overs for the death.
 | File | Made by | Contents |
 | --- | --- | --- |
 | `sim/data/base_rates.json` | `gully-pipeline simbase` | Environment outcome counts, extras, wicket kinds, first-innings score distribution, remaining-runs table for win probability, role priors |
+| `sim/data/set_and_dismissals.json` | `gully-pipeline simwickets` | Getting-set multipliers by balls faced, and the wicket-kind mix for pace and spin bowlers, per format family |
 | `sim/data/calibration.json` | `scripts/validate_sim.py --fit` | Per-phase outcome multipliers and the conditions spread, fitted by replaying real matches |
 
 ## Validation (IPL, fit on 2024–25, tested on 2026)
@@ -71,12 +75,15 @@ match. Results on 72 matches neither the ratings nor the calibration had seen:
 
 | Metric | Real | Sim | Diff |
 | --- | --- | --- | --- |
-| First-innings total, mean | 195.1 | 190.5 | −2.4% (pass, target ±5%) |
-| First-innings total, sd | 36.8 | 37.6 | +1.9% |
-| Boundaries per legal ball | 0.225 | 0.219 | −2.6% (pass) |
-| Wickets per legal ball | 0.053 | 0.052 | −1.1% (pass) |
-| Extras per innings | 8.9 | 9.1 | +2.8% |
-| Chasing side wins | 62.5% | 51.7% | 2024–25 real was ~51%; one season is noisy |
+| First-innings total, mean | 195.1 | 191.8 | −1.7% (pass, target ±5%) |
+| First-innings total, sd | 36.8 | 40.1 | +8.9% |
+| Boundaries per legal ball | 0.225 | 0.221 | −1.7% (pass) |
+| Wickets per legal ball | 0.053 | 0.052 | −0.7% (pass) |
+| Extras per innings | 8.9 | 9.3 | +4.7% |
+| Chasing side wins | 62.5% | 54.7% | 2024–25 real was ~51%; one season is noisy |
+
+(Refitted with getting set and per-player wicket kinds. Before them: mean −2.4%,
+sd +1.9%, boundaries −2.6%, wickets −1.1%.)
 
 ### Does it pick winners? (2024–26, 213 matches, 40 sims each)
 
@@ -208,6 +215,64 @@ the actual outcome slightly better with matchups (log loss -0.04% overall, -0.15
 on balls against spin, no kind of ball worse; `scripts/matchup_check.py`). With
 weaker shrinkage (100–400 balls) it was slightly worse: splits are noisy.
 Match-level prediction is unchanged (`validate_sim.py`, Brier within noise).
+
+## Getting set
+
+A batter's record is an average over every ball they faced. Real batters spread
+it unevenly: slow and careful at the start of an innings, freer once set. The
+pipeline (`gully-pipeline simwickets`) measures that from ball-by-ball data. For
+each ball it counts how many balls the batter had already faced, then compares
+what happened with what that batter's own record in that phase predicts. It uses
+established batters only (1,000+ balls in the format family), so good batters
+lasting longer doesn't pass for "getting set".
+
+A player's record in a phase already includes being new in it: openers are
+always new in the powerplay. So within each phase the multipliers are rescaled to
+average 1 over every batter's balls, tail-enders included. A phase's overall rates
+stay put, and only who gets the runs and wickets moves. Multipliers in the middle
+overs:
+
+| Balls faced | T20: wicket | T20: six | ODI: wicket | ODI: six | Test: wicket |
+| --- | --- | --- | --- | --- | --- |
+| 0–2 | 0.72 | 0.36 | 0.86 | 0.28 | 1.07 |
+| 10–14 | 1.03 | 1.09 | 1.01 | 1.04 | 1.03 |
+| 30–49 | 1.05 | 1.14 | 0.98 | 1.07 | 0.99 |
+
+What it changed, measured (calibration refitted on 2024–25 with it on):
+
+- IPL 2026 hold-out: first-innings mean −1.7% of real (was −2.4%), boundaries
+  −1.7% (was −2.6%), wickets −0.7% (was −1.1%). Totals spread wider: sd +8.9% of
+  real (was +1.9%), as collapses go deeper when new batters keep arriving.
+- Match prediction, 2024–26, 40 sims each: Brier 0.278 against 0.270 before (same
+  settings); picks the winner 50.5% (was 49.7%). Slightly more overconfident,
+  right at the 0.01 noise line.
+- Tests, 2023–26: draw rate 11.4% against 11.1% real (13.1% before).
+- Formats without a fitted calibration (XI Builder T20I, ODI, all-time IPL):
+  league-average sides score about 3% less in T20s and 1% less in ODIs.
+
+In T20s and ODIs a new batter is *less* likely to get out, because they take
+fewer risks while they're new; the cost is runs. In Tests the classic pattern
+holds: the first balls are the most dangerous. The super over skips this (six
+balls, all out attack).
+
+## How wickets fall
+
+A wicket's kind used to be one draw from the format's mix, so a fast bowler
+could be credited with a stumping as often as a leg-spinner. Now:
+
+1. Run out and the other kinds the bowler isn't credited with keep their share
+   from the environment.
+2. A bowler's wicket is bowled, lbw, caught, caught and bowled, stumped or hit
+   wicket in proportion to that bowler's own record (`player_wicket_kinds`),
+   pulled toward the mix for pace or spin bowlers in the format by 40 wickets.
+3. That mix is tilted by how the batter gets out (`player_dismissals`, also
+   pulled toward the format mix by 40 dismissals), so an lbw-prone batter is out
+   lbw more often.
+
+In 400 simulated IPL matches, Rashid Khan's wickets came out 48% caught, 27%
+bowled, 20% lbw and 6% stumped. His real record is 43%, 30%, 21% and 5%.
+Jasprit Bumrah's came out 61% caught, 28% bowled and 8% lbw, close to his real
+59%, 31% and 8%.
 
 ## Calibration by phase and bowling kind; in-season form
 

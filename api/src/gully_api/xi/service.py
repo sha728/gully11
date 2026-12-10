@@ -20,7 +20,7 @@ from pathlib import Path
 from ..settings import settings
 from ..sim import captaincy
 from ..sim.awards import player_of_series, series_stats
-from ..sim import BowlerNeeded, Profile, Team, attach_matchups, from_legend, from_phase_rows, load_env, simulate_match, simulate_test
+from ..sim import BowlerNeeded, Profile, Team, attach_dismissals, attach_matchups, from_legend, from_phase_rows, load_env, simulate_match, simulate_test
 
 FULL_MEMBERS = ["India", "Australia", "England", "South Africa", "New Zealand", "Pakistan",
                 "Sri Lanka", "West Indies", "Bangladesh", "Zimbabwe", "Afghanistan", "Ireland"]
@@ -331,6 +331,26 @@ def check_rules(fmt: str, rows: list[dict]) -> None:
             raise DraftError(f"IPL sides can field at most {MAX_OVERSEAS_IPL} overseas players.")
 
 
+FAMILY_FORMATS = {"T20": ["T20", "IPL", "T20I"], "ODI": ["ODI"], "Test": ["Test"]}
+
+
+def _dismissal_rows(conn, family: str, ids: list[str]) -> tuple[dict, dict]:
+    """How each player gets out, and how they take wickets, in the format family.
+    player_wicket_kinds is newer than the rest of the player data: a database
+    loaded before it existed gives bowlers their format's mix instead."""
+    formats = FAMILY_FORMATS.get(family, [family])
+    outs: dict[str, list] = {}
+    takes: dict[str, list] = {}
+    for r in conn.execute("SELECT player_id, kind, n FROM player_dismissals "
+                          "WHERE format = ANY(%s) AND player_id = ANY(%s)", (formats, ids)).fetchall():
+        outs.setdefault(r["player_id"], []).append(r)
+    if conn.execute("SELECT to_regclass('player_wicket_kinds') AS t").fetchone()["t"]:
+        for r in conn.execute("SELECT player_id, kind, n FROM player_wicket_kinds "
+                              "WHERE format = ANY(%s) AND player_id = ANY(%s)", (formats, ids)).fetchall():
+            takes.setdefault(r["player_id"], []).append(r)
+    return outs, takes
+
+
 def profiles(conn, fmt: str, ids: list[str], recent: bool = False) -> dict[str, Profile]:
     """Simulator profiles: career phase stats for modern players (league-adjusted),
     career figures for legends. ``recent``: rate on current form instead
@@ -367,8 +387,10 @@ def profiles(conn, fmt: str, ids: list[str], recent: bool = False) -> dict[str, 
         for r in conn.execute("SELECT * FROM player_matchups WHERE fam = %s AND player_id = ANY(%s)",
                               (spec.stats, modern_ids)).fetchall():
             matchups[r["player_id"]].append(r)
+        outs, takes = _dismissal_rows(conn, spec.stats, modern_ids)
         for pid, p in players.items():
             out[pid] = attach_matchups(from_phase_rows(p, rows[pid], env), p, matchups[pid])
+            attach_dismissals(out[pid], outs.get(pid, []), takes.get(pid, []))
             out[pid].wickets = wickets.get(pid) or 0
     missing = set(ids) - set(out)
     if missing:

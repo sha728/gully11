@@ -114,9 +114,23 @@ def test_team_validation(env):
 
 # ------------------------------------------------------------- the model
 
-def test_league_average_players_reproduce_environment(raw_env):
+def _phase_rates(env, seeds=600):
+    a = Team("A", [league_player(f"a{i}", env, "BOWL" if i > 6 else "BAT") for i in range(11)])
+    b = Team("B", [league_player(f"b{i}", env, "BOWL" if i > 6 else "BAT") for i in range(11)])
+    counts = {p: [0] * 7 for p in PHASES}
+    for seed in range(seeds):
+        inn = simulate_match(a, b, env, seed, bat_first=0, commentary=False).innings[0]
+        for p in PHASES:
+            counts[p] = [x + y for x, y in zip(counts[p], inn.outcomes[p])]
+    return {p: [x / sum(c) for x in c] for p, c in counts.items()}
+
+
+def test_league_average_players_reproduce_environment(raw_env, monkeypatch):
     """log5 identity: average batters vs average bowlers produce the environment's
-    own outcome rates (first innings only, so no chase adjustment)."""
+    own outcome rates (first innings only, so no chase adjustment). Getting set is
+    off here: it moves outcomes between a batter's early and later balls."""
+    from gully_api.sim import engine
+    monkeypatch.setattr(engine, "wicket_context", lambda: {"set": {}, "dismissals": {}})
     env = raw_env
     a = Team("A", [league_player(f"a{i}", env, "BOWL" if i > 6 else "BAT") for i in range(11)])
     b = Team("B", [league_player(f"b{i}", env, "BOWL" if i > 6 else "BAT") for i in range(11)])
@@ -129,6 +143,15 @@ def test_league_average_players_reproduce_environment(raw_env):
         n = sum(counts[p])
         for i in (0, 1, 2, 5, 6):  # W, dot, single, four, six
             assert counts[p][i] / n == pytest.approx(env.bat_env[p][i], rel=0.08), (p, i)
+
+
+def test_getting_set_keeps_each_phase_near_the_environment(raw_env):
+    """Getting set shifts runs and risk from a batter's first balls to later ones;
+    each phase's overall rates stay close (calibration absorbs the rest)."""
+    rates = _phase_rates(raw_env, 400)
+    for p in PHASES:
+        for i in (0, 1, 2, 5, 6):
+            assert rates[p][i] == pytest.approx(raw_env.bat_env[p][i], rel=0.12), (p, i)
 
 
 def test_stronger_team_wins_more(env):

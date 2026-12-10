@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("legends", help="Rebuild reference/legends.csv from Wikipedia infoboxes")
     sub.add_parser("simbase", help="Write the simulator's base_rates.json from parsed data")
+    sub.add_parser("simwickets", help="Write the simulator's set_and_dismissals.json (getting set, wicket kinds)")
     sub.add_parser("names", help="Fetch full names + Wikipedia titles from Wikidata")
     sub.add_parser("auction2026", help="IPL 2026 auction + retentions from Wikipedia (mini mode)")
     sub.add_parser("auction-history", help="Who was sold for how much at the 2024 and 2025 auctions (Wikipedia)")
@@ -100,6 +101,18 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{name:11} first innings n={fi['innings']:5} mean={fi['mean']:6} "
                   f"sd={fi['sd']:5} wkts={fi['mean_wickets']}")
         print(f"-> {OUT_PATH} ({time.perf_counter() - t0:.1f}s)")
+        return
+
+    if args.cmd == "simwickets":
+        from .simwickets import OUT_PATH as WK_PATH
+        from .simwickets import build_simwickets
+        t0 = time.perf_counter()
+        res = build_simwickets(PARQUET_DIR / "all", DB_PATH)
+        for fam, cur in res["set"].items():
+            for phase, fs in cur["factors"].items():
+                print(f"{fam:5} {phase:7} getting set, W / 6 by balls faced: "
+                      + " ".join(f"{f[0]:.2f}/{f[6]:.2f}" for f in fs))
+        print(f"-> {WK_PATH} ({time.perf_counter() - t0:.1f}s)")
         return
 
     if args.cmd == "legends":

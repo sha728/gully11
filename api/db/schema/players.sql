@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- Children before parents (foreign keys).
 DROP TABLE IF EXISTS player_matchups, player_opening, legends, player_teams,
-    player_venue_stats, player_dismissals, venue_format_stats, venues,
+    player_venue_stats, player_dismissals, player_wicket_kinds, venue_format_stats, venues,
     player_phase_form, player_phase_stats, player_season_stats, player_format_stats, players;
 
 CREATE TABLE players (
@@ -212,6 +212,15 @@ CREATE TABLE venue_format_stats (
 );
 
 CREATE TABLE player_dismissals (
+    player_id text NOT NULL REFERENCES players (id),
+    format    text NOT NULL,
+    kind      text NOT NULL,
+    n         integer NOT NULL,
+    PRIMARY KEY (player_id, format, kind)
+);
+
+-- How each bowler takes their wickets (credited dismissals), per format.
+CREATE TABLE player_wicket_kinds (
     player_id text NOT NULL REFERENCES players (id),
     format    text NOT NULL,
     kind      text NOT NULL,

@@ -784,6 +784,13 @@ FROM d JOIN match_formats f USING (match_id)
 WHERE is_wicket AND player_out_id IS NOT NULL AND wicket_kind NOT IN {NOT_OUT_KINDS}
 GROUP BY ALL ORDER BY player_id, format, n DESC;
 
+-- How each bowler takes their wickets, per format (credited dismissals only).
+CREATE OR REPLACE TABLE player_wicket_kinds AS
+SELECT bowler_id AS player_id, f.format, wicket_kind AS kind, count(*)::INTEGER AS n
+FROM d JOIN match_formats f USING (match_id)
+WHERE is_wicket AND bowler_credited AND bowler_id IS NOT NULL
+GROUP BY ALL ORDER BY player_id, format, n DESC;
+
 -- Player record at each venue, per format (batting + bowling).
 CREATE OR REPLACE TABLE player_venue_stats AS
 WITH b AS (
@@ -926,5 +933,5 @@ def build(parquet_dir: Path, people_csv: Path, db_path: Path) -> dict[str, int]:
         con.execute(OPENING_SQL)
         tables = ["players", "player_format_stats", "player_season_stats", "player_phase_stats",
                   "player_phase_form", "player_matchups", "league_strength", "venues", "venue_format_stats",
-                  "player_dismissals", "player_venue_stats", "legends", "player_teams", "player_opening"]
+                  "player_dismissals", "player_wicket_kinds", "player_venue_stats", "legends", "player_teams", "player_opening"]
         return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in tables}

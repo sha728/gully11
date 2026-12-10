@@ -18,6 +18,7 @@ PHASES = ("PP", "middle", "death")
 
 DATA_PATH = Path(__file__).parent / "data" / "base_rates.json"
 CALIBRATION_PATH = Path(__file__).parent / "data" / "calibration.json"
+WICKETS_PATH = Path(__file__).parent / "data" / "set_and_dismissals.json"
 
 # Each environment belongs to a family (T20, ODI or Test): the all-time environment
 # whose baseline player ratings in that family are measured against.
@@ -110,6 +111,15 @@ class Env:
         if balls >= self.overs * 6 or wickets >= 10:
             return 0.0, 0.0
         return self.res_mean[balls][wickets], self.res_sd[balls][wickets]
+
+
+@cache
+def wicket_context() -> dict:
+    """Getting-set curves and wicket-kind mixes per format family (pipeline
+    ``simwickets``). Empty if the file is missing: no set effect, league kinds."""
+    if not WICKETS_PATH.exists():
+        return {"set": {}, "dismissals": {}}
+    return json.loads(WICKETS_PATH.read_text())
 
 
 @cache

@@ -11,13 +11,26 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { narrate, type Call } from "@/lib/commentary";
+import { music } from "@/lib/music";
 import { glyph, keyMoments, liveState, overEnds, type LiveState, type Moment } from "@/lib/replay";
+import { bat, stumps } from "@/lib/stadium";
 import { cn } from "@/lib/utils";
 import { superOverNo, type BallEvent, type Challenge, type FullMatch, type ImpactSub, type InningsCard } from "@/lib/xi";
 
 const YOU = "Your XI";
 const BALLS: Record<string, number | null> = { Test: null, ODI: 300, T20I: 120, IPL: 120 };
 const SPEEDS = [{ label: "1×", ms: 700 }, { label: "4×", ms: 175 }, { label: "16×", ms: 45 }, { label: "64×", ms: 12 }];
+
+/** The sound of one ball: the crack of the bat (harder for a boundary), or the
+ * stumps for a bowled. At 16× and 64× only wickets and boundaries make a sound. */
+function soundTheBall(c: Call, e: BallEvent, speed: number) {
+  if (e.kind === "wide" || (speed >= 2 && c.mood !== "wicket" && c.mood !== "four" && c.mood !== "six")) return;
+  if (c.mood === "wicket" && e.wicket_kind === "bowled") stumps();
+  else if (e.kind === "runs" || e.kind === "noball" || c.mood === "wicket") {
+    bat(c.mood === "six" ? 0.3 : c.mood === "four" ? 0.24 : c.mood === "wicket" ? 0.18 : e.runs ? 0.15 : 0.1);
+  }
+}
 
 /** "You" for your side, the opponent's short name ("Greats") for theirs. */
 function useWho(opponent: string) {
@@ -94,6 +107,23 @@ export function MatchStage({ match, format, live, who, you, kicker, summary, aft
     return () => clearTimeout(t);
   }, [playing, cursor, speed, balls.length]);
 
+  // Commentary for every ball, and the sound of the ground while the replay plays.
+  const ballsPerInnings = isTest ? null : format in BALLS ? BALLS[format] : 120;
+  const names = match.teams.map(who).join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- ``who`` is a new function each render; ``names`` is what it says
+  const calls = useMemo(() => narrate(match, ballsPerInnings, who), [match, ballsPerInnings, names]);
+  const last = useRef(cursor);
+  useEffect(() => {
+    const was = last.current;
+    last.current = cursor;
+    if (!playing || cursor !== was + 1 || !calls[cursor - 1]) return;
+    soundTheBall(calls[cursor - 1], balls[cursor - 1], speed);
+  }, [cursor, playing, calls, balls, speed]);
+  useEffect(() => {
+    music(playing ? "match" : null);
+  }, [playing]);
+  useEffect(() => () => { music(null); }, []);
+
   const youWon = !!you && match.winner === you;
   const headline = match.result === "draw" ? "Match drawn" : match.result === "tie" ? "Match tied"
     : `${who(match.winner ?? "")} ${match.margin}`;
@@ -152,7 +182,7 @@ export function MatchStage({ match, format, live, who, you, kicker, summary, aft
           {revealed && !isTest && <TabsTrigger value="worm" className="font-mono text-xs uppercase">Worm</TabsTrigger>}
         </TabsList>
         <TabsContent value="replay">
-          <Replay match={match} isTest={isTest} ballsPerInnings={format in BALLS ? BALLS[format] : 120} who={who} live={live}
+          <Replay match={match} calls={calls} isTest={isTest} ballsPerInnings={format in BALLS ? BALLS[format] : 120} who={who} live={live}
             cursor={cursor} setCursor={setCursor} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} />
         </TabsContent>
         {revealed && (
@@ -174,8 +204,8 @@ export function MatchStage({ match, format, live, who, you, kicker, summary, aft
 
 type Filter = "all" | "wickets" | "boundaries";
 
-function Replay({ match, isTest, ballsPerInnings, who, live, cursor, setCursor, playing, setPlaying, speed, setSpeed }: {
-  match: FullMatch; isTest: boolean; ballsPerInnings: number | null; who: (t: string) => string; live: boolean;
+function Replay({ match, calls, isTest, ballsPerInnings, who, live, cursor, setCursor, playing, setPlaying, speed, setSpeed }: {
+  match: FullMatch; calls: Call[]; isTest: boolean; ballsPerInnings: number | null; who: (t: string) => string; live: boolean;
   cursor: number; setCursor: (f: number | ((c: number) => number)) => void;
   playing: boolean; setPlaying: (f: boolean | ((p: boolean) => boolean)) => void;
   speed: number; setSpeed: (s: number) => void;
@@ -262,7 +292,8 @@ function Replay({ match, isTest, ballsPerInnings, who, live, cursor, setCursor, 
                   {glyph(row.e)}
                 </span>
                 <span className={cn("min-w-0 flex-1", row.e.kind === "wicket" && "font-semibold")}>
-                  {row.e.text.replace(/^Captain's hunch: [^.]+\. /, "").replace(/^\S+ /, "")}
+                  {calls[row.i] ? `${row.e.bowler} to ${row.e.batter}, ${calls[row.i].text}`
+                    : row.e.text.replace(/^Captain's hunch: [^.]+\. /, "").replace(/^\S+ /, "")}
                   {row.e.text.startsWith("Captain's hunch") && <span className="ml-2 font-mono text-[10px] text-signal uppercase">captain&apos;s hunch</span>}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] text-muted-foreground tnum">{row.e.score}</span>

@@ -2,7 +2,7 @@
 
 import { CrownIcon, GavelIcon, HandPalmIcon, RobotIcon, TrophyIcon, UserIcon, WifiSlashIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import {
   auctionApi, loadSeat, money, ROLE_ORDER, saveSeat, useRoom,
   type FranchiseView, type RoomState, type Summary,
 } from "@/lib/auction";
+import { music } from "@/lib/music";
+import { gavel, paddle } from "@/lib/stadium";
 import { cn } from "@/lib/utils";
 
 export function AuctionRoom({ code }: { code: string }) {
@@ -25,6 +27,8 @@ export function AuctionRoom({ code }: { code: string }) {
     if (!room.gone) return;
     auctionApi.get(code).then((r) => setSaved(r.result ? { result: r.result } : "missing")).catch(() => setSaved("missing"));
   }, [room.gone, code]);
+
+  useAuctionSound(room.gone ? null : room.state);
 
   if (room.gone) {
     if (saved === null) return <Centered>Looking for room {code}…</Centered>;
@@ -46,6 +50,30 @@ export function AuctionRoom({ code }: { code: string }) {
       {s.phase === "ended" && s.result && <Ended code={code} summary={s.result} you={s.you ?? null} min={s.rules.squad_min} />}
     </div>
   );
+}
+
+/** The sound of the room: music while it's live, a tap for each paddle and the
+ * hammer for every sale. Changes are read off successive room states, so joining mid-auction doesn't replay what already happened. */
+function useAuctionSound(s: RoomState | null) {
+  const prev = useRef<{ sale: string; player: string | null; bids: number } | null>(null);
+  const live = s?.phase === "live";
+  useEffect(() => {
+    music(live ? "auction" : null);
+  }, [live]);
+  useEffect(() => () => { music(null); }, []);
+  useEffect(() => {
+    if (!s) return;
+    const lastSale = s.log[s.log.length - 1];
+    const now = { sale: lastSale ? `${s.log.length}:${lastSale.player}:${lastSale.result}` : "", player: s.lot?.player.id ?? null, bids: s.lot?.bids.length ?? 0 };
+    const was = prev.current;
+    prev.current = now;
+    if (!was) return;
+    // A sale (or a player going unsold) since the last state.
+    if (now.sale !== was.sale && lastSale) {
+      gavel(lastSale.result === "sold");
+    }
+    if (s.lot && now.player === was.player && now.bids > was.bids) paddle();
+  }, [s]);
 }
 
 function Centered({ children }: { children: React.ReactNode }) {

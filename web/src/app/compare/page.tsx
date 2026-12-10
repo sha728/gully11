@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Bar, Nothing, PageHeader, Section } from "@/components/blocks";
 import { CompareRadar } from "@/components/charts";
 import { ComparePicker } from "@/components/compare-picker";
+import { parText, SPLIT_LABEL } from "@/components/matchups";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, fmt, FORMAT_LABEL, FORMATS, NotFound, overs,
-  type Comparison, type Format, type PlayerProfile,
+  api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, NotFound, overs,
+  type Comparison, type Format, type Matchup, type PlayerProfile,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -135,7 +136,9 @@ function Result({ cmp }: { cmp: Comparison }) {
         </Section>
       </div>
 
-      <Section n={3} title="Totals">
+      <MatchupCompare cmp={cmp} sides={sides} A={A} B={B} />
+
+      <Section n={4} title="Totals">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -165,5 +168,59 @@ function Result({ cmp }: { cmp: Comparison }) {
         </div>
       </Section>
     </div>
+  );
+}
+
+
+/** Career against pace and spin (batting) and each hand (bowling), side by side. */
+function MatchupCompare({ cmp, sides, A, B }: { cmp: Comparison; sides: Set<Side>; A: CP; B: CP }) {
+  const fam = FAMILY[cmp.format];
+  const pick = (p: CP, role: Side, split: string) => p.matchups?.find((m) => m.role === role && m.split === split);
+  const rows: { label: string; role: Side; split: string; get: (m: Matchup) => number | null; digits: number; higher: boolean }[] = [];
+  if (sides.has("bat")) {
+    for (const split of ["pace", "spin"]) {
+      rows.push({ label: `Average ${SPLIT_LABEL[split as Matchup["split"]]}`, role: "bat", split, get: (m) => m.average, digits: 1, higher: true });
+      rows.push({ label: `Strike rate ${SPLIT_LABEL[split as Matchup["split"]]}`, role: "bat", split, get: (m) => m.strike_rate, digits: 1, higher: true });
+    }
+  }
+  if (sides.has("bowl")) {
+    for (const split of ["L", "R"]) {
+      rows.push({ label: `Economy ${SPLIT_LABEL[split as Matchup["split"]]}`, role: "bowl", split, get: (m) => m.economy, digits: 2, higher: false });
+      rows.push({ label: `Balls/wkt ${SPLIT_LABEL[split as Matchup["split"]]}`, role: "bowl", split, get: (m) => m.strike_rate, digits: 1, higher: false });
+    }
+  }
+  const shown = rows.filter((r) => pick(A, r.role, r.split) || pick(B, r.role, r.split));
+  if (!shown.length) return null;
+  const cell = (m: Matchup | undefined, r: (typeof rows)[number]) =>
+    !m ? "–" : `${fmt(r.get(m), r.digits)}${m.small_sample ? "*" : ""}`;
+  return (
+    <Section n={3} title="Against pace, spin and each hand" aside={`career · ${fam === "T20" ? "all T20 cricket" : fam}`}>
+      <div className="border-y">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="label h-9" />
+              <TableHead className="label h-9 text-right text-chart-1">{displayName(A)}</TableHead>
+              <TableHead className="label h-9 text-right text-chart-2">{displayName(B)}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="font-mono tnum">
+            {shown.map((r) => {
+              const a = pick(A, r.role, r.split), b = pick(B, r.role, r.split);
+              const va = a && !a.small_sample ? r.get(a) : null, vb = b && !b.small_sample ? r.get(b) : null;
+              const w = va == null || vb == null || va === vb ? null : (va > vb) === r.higher ? "a" : "b";
+              return (
+                <TableRow key={r.label}>
+                  <TableCell className="font-sans text-muted-foreground">{r.label}{!r.higher && " ↓"}</TableCell>
+                  <TableCell className={cn("text-right", w === "a" && "font-bold")} title={a ? `${parText(a.runs_vs_par)} runs v par` : undefined}>{cell(a, r)}</TableCell>
+                  <TableCell className={cn("text-right", w === "b" && "font-bold")} title={b ? `${parText(b.runs_vs_par)} runs v par` : undefined}>{cell(b, r)}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+      <p className="mt-2 font-mono text-[11px] text-muted-foreground">↓ lower is better. * fewer than 120 balls: shown, not compared.</p>
+    </Section>
   );
 }

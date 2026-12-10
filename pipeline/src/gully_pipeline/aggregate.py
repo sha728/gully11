@@ -435,6 +435,8 @@ ORDER BY as_of, half_life, pid, format, phase, role;
 # o/x = 1 means "as good as an average batter facing spin in these matches".
 # Built per as_of (data before that year only, like player_phase_form) for honest
 # validation; MATCHUP_ALL_DATA holds everything. Needs players' styles (Wikipedia).
+# Families come from the formats 'Test', 'ODI' and 'T20' only: 'T20' already holds
+# every T20 match, so adding 'IPL' and 'T20I' on top would count those balls twice.
 MATCHUP_ALL_DATA = 9999
 
 
@@ -472,11 +474,13 @@ WITH grid AS (SELECT * FROM (VALUES {grid}) g(as_of)),
 base AS (
     SELECT g.as_of, 'bat' AS role, m.pid, {_fam('m.format')} AS fam, m.split, sum(m.balls) AS balls, {o}, {x}
     FROM mu_bat m JOIN ctx_bat c USING (format, ctx, yr, phase) CROSS JOIN grid g
-    WHERE m.yr < g.as_of AND c.balls > 0 GROUP BY ALL
+    WHERE m.yr < g.as_of AND c.balls > 0
+      AND m.format IN ('T20', 'ODI', 'Test') GROUP BY ALL
     UNION ALL
     SELECT g.as_of, 'bowl' AS role, m.pid, {_fam('m.format')} AS fam, m.split, sum(m.balls) AS balls, {o}, {x}
     FROM mu_bowl m JOIN ctx_bowl c USING (format, ctx, yr, phase) CROSS JOIN grid g
-    WHERE m.yr < g.as_of AND c.balls > 0 GROUP BY ALL
+    WHERE m.yr < g.as_of AND c.balls > 0
+      AND m.format IN ('T20', 'ODI', 'Test') GROUP BY ALL
 ),
 league AS (SELECT as_of, role, fam, split, {ratio} FROM base GROUP BY ALL)
 SELECT b.as_of, b.role, b.pid AS player_id, b.fam, b.split, b.balls, {adj}

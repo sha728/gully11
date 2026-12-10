@@ -131,6 +131,32 @@ export interface PlayerProfile {
   phases: PhaseStats[];
   dismissals: { format: Format; kind: string; n: number }[];
   venues: VenueSplit[];
+  matchups: Matchup[];
+}
+
+/** Test, ODI, or all T20 cricket together (T20Is, the IPL and the leagues). */
+export type Family = "Test" | "ODI" | "T20";
+export const FAMILY: Record<Format, Family> = { Test: "Test", ODI: "ODI", T20I: "T20", IPL: "T20", T20: "T20" };
+
+/** A player against one kind of opponent: a batter against pace or spin, a bowler
+ * against left- or right-handed batters. "vs par" compares with what an average
+ * player got against that kind of opponent in the same matches (1 = par). */
+export interface Matchup {
+  fam: Family;
+  role: "bat" | "bowl";
+  split: "pace" | "spin" | "L" | "R";
+  balls: number;
+  runs: number;
+  wickets: number;
+  average: number | null;
+  /** Batting: runs per 100 balls. Bowling: balls per wicket. */
+  strike_rate: number | null;
+  economy: number | null;
+  dot_pct: number;
+  boundary_pct: number;
+  runs_vs_par: number | null;
+  wickets_vs_par: number | null;
+  small_sample: boolean;
 }
 
 export interface Metric {
@@ -157,6 +183,8 @@ export interface Comparison {
     role: Role;
     totals: Record<string, number>;
     metrics: Metric[];
+    /** Career, in this format's family; not narrowed by the year range. */
+    matchups: Matchup[];
   }[];
 }
 

@@ -35,15 +35,24 @@ def draft(client, **body):
 
 
 def fill(client, d):
-    """Spin and pick through a whole draft, taking the first pickable player each time."""
-    for _ in range(d["total"] - d["revealed"]):
-        d = client.post(f"{X}/drafts/{d['id']}/spin").json()
-        spin = d["spins"][-1]
-        c = next(c for c in spin["candidates"] if c["options"])
-        r = client.post(f"{X}/drafts/{d['id']}/pick", json={"spin": spin["spin"], "player": c["id"]})
+    """Spin and pick through a whole draft: one player from each spin where anyone can
+    be picked, passing a spin that offers nobody, and taking more from the open spin
+    when the spins left couldn't fill the XI otherwise."""
+    took = False
+    for _ in range(60):
+        if d["status"]["picked"] == 11:
+            return d
+        spin = d["spins"][-1] if d["spins"] else None
+        options = [c for c in spin["candidates"] if c["options"]] if spin and spin["open"] else []
+        if d["can_spin"] and (spin is None or took or not options):
+            d = client.post(f"{X}/drafts/{d['id']}/spin").json()
+            took = False
+            continue
+        assert options, d.get("spin_block") or "stuck: can't spin and nobody to pick"
+        r = client.post(f"{X}/drafts/{d['id']}/pick", json={"spin": spin["spin"], "player": options[0]["id"]})
         assert r.status_code == 200, r.text
-        d = r.json()
-    return d
+        d, took = r.json(), True
+    raise AssertionError("draft never filled")
 
 
 @pytest.mark.parametrize("fmt", FORMATS)

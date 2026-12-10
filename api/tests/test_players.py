@@ -102,3 +102,35 @@ def test_fast_enough(client):
     for q in ("smith", "sharma", "khan", "de villiers"):
         assert client.get("/api/v1/players", params={"q": q}).status_code == 200
     assert (time.perf_counter() - t0) / 4 < 0.5
+
+
+def test_matchups_against_pace_spin_and_each_hand(client):
+    pid = client.get("/api/v1/players", params={"q": "kohli"}).json()["items"][0]["id"]
+    prof = client.get(f"/api/v1/players/{pid}").json()
+    mus = prof["matchups"]
+    bat = {(m["fam"], m["split"]): m for m in mus if m["role"] == "bat"}
+    assert {"pace", "spin"} <= {s for _, s in bat}
+    for m in mus:
+        assert m["fam"] in ("Test", "ODI", "T20") and m["balls"] > 0
+        assert m["runs_vs_par"] is None or 0.2 < m["runs_vs_par"] < 5
+        if m["role"] == "bat":
+            assert m["economy"] is None and m["split"] in ("pace", "spin")
+            assert m["strike_rate"] == round(100 * m["runs"] / m["balls"], 1)
+        else:
+            assert m["split"] in ("L", "R") and m["economy"] is not None
+
+    # Each ball counts once: what a player faced against pace and spin can't add up
+    # to more than they faced in that format family ('T20' is every T20 match).
+    faced = {f["format"]: f["balls_faced"] for f in prof["formats"]}
+    for fam in ("Test", "ODI", "T20"):
+        total = sum(m["balls"] for (f, _), m in bat.items() if f == fam)
+        assert total <= faced.get(fam, 0) + 1, (fam, total, faced.get(fam))
+
+
+def test_compare_includes_matchups_for_the_format_family(client):
+    a = client.get("/api/v1/players", params={"q": "kohli"}).json()["items"][0]["id"]
+    b = client.get("/api/v1/players", params={"q": "bumrah"}).json()["items"][0]["id"]
+    r = client.get("/api/v1/compare", params={"a": a, "b": b, "format": "IPL"}).json()
+    kohli, bumrah = r["players"]
+    assert kohli["matchups"] and {m["fam"] for m in kohli["matchups"]} == {"T20"}
+    assert any(m["role"] == "bowl" and m["split"] in ("L", "R") for m in bumrah["matchups"])

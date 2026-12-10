@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from . import matchups as mu
 from .db import get_conn
 
 router = APIRouter(prefix="/players", tags=["players"])
@@ -66,6 +67,9 @@ class PlayerProfile(BaseModel):
     phases: list[dict[str, Any]]
     dismissals: list[dict[str, Any]]
     venues: list[dict[str, Any]]
+    # Against pace and spin (batting), left- and right-handers (bowling), per format
+    # family (Test, ODI, all T20): see matchups.py.
+    matchups: list[mu.Matchup] = []
 
 
 @router.get("", response_model=SearchResult)
@@ -188,6 +192,7 @@ def get_player(
         phases=strip(phases),
         dismissals=dismissals,
         venues=strip(venues),
+        matchups=mu.for_player(conn, player_id),
     )
 
 

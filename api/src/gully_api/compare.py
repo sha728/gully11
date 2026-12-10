@@ -11,6 +11,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from . import matchups as mu
 from .db import get_conn
 from .players import Format
 
@@ -56,6 +57,9 @@ class ComparedPlayer(BaseModel):
     role: str
     totals: dict[str, Any]
     metrics: list[Metric]
+    # Career against pace/spin and left/right-handers in this format's family
+    # (Test, ODI or all T20); not narrowed by the year range.
+    matchups: list[mu.Matchup] = []
 
 
 class Comparison(BaseModel):
@@ -117,6 +121,7 @@ def compare(
         if p is None:
             raise HTTPException(404, f"Player not found: {pid}")
         totals = _totals(conn, pid, format, from_year, to_year) or dict.fromkeys(AGG_COLS, 0)
-        players.append(ComparedPlayer(**p, totals=totals, metrics=_metrics(conn, totals, format)))
+        players.append(ComparedPlayer(**p, totals=totals, metrics=_metrics(conn, totals, format),
+                                      matchups=mu.for_player(conn, pid, mu.FAMILY[format])))
     return Comparison(format=format, from_year=from_year, to_year=to_year,
                       min_balls_for_percentiles=MIN_BALLS, min_sample_to_rank=MIN_SAMPLE, players=players)

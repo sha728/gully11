@@ -4,11 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bar, FormatTabs, Nothing, PageHeader, Scoreboard, Section, type ScoreItem } from "@/components/blocks";
 import { SeasonChart } from "@/components/charts";
+import { MatchupTable, PAR_NOTE } from "@/components/matchups";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, fmt, FORMAT_LABEL, FORMATS, mainFormat, NotFound, overs, ROLE_LABEL, span,
+  api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, mainFormat, NotFound, overs, ROLE_LABEL, span,
   type Format, type FormatStats, type PlayerProfile, type VenueSplit,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,9 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const phases = prof.phases.filter((p) => p.format === format);
   const dismissals = prof.dismissals.filter((d) => d.format === format);
   const venues = prof.venues.filter((v) => v.format === format);
+  const fam = format ? FAMILY[format] : undefined;
+  const matchups = (prof.matchups ?? []).filter((m) => m.fam === fam);
+  const famLabel = fam === "T20" ? "all T20 cricket" : fam;
   const outs = dismissals.reduce((a, d) => a + d.n, 0);
   const batVenues = venues.filter((v) => v.bat_innings >= 3).sort((a, b) => b.runs - a.runs).slice(0, 6);
   const bowlVenues = venues.filter((v) => v.balls_bowled >= 60).sort((a, b) => b.wickets - a.wickets).slice(0, 6);
@@ -186,16 +190,34 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </div>
           )}
 
+          {matchups.length > 0 && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
+                {(bowlerFirst ? (["bowl", "bat"] as const) : (["bat", "bowl"] as const)).map((role, k) => {
+                  const rows = matchups.filter((m) => m.role === role);
+                  if (!rows.length || (role === "bowl" && !bowls) || (role === "bat" && !bats)) return null;
+                  return (
+                    <Section key={role} n={5 + k} title={role === "bat" ? "Against pace and spin" : "Against left- and right-handers"}
+                      aside={famLabel}>
+                      <MatchupTable rows={rows} />
+                    </Section>
+                  );
+                })}
+              </div>
+              <p className="font-mono text-[11px] text-muted-foreground">{PAR_NOTE}</p>
+            </div>
+          )}
+
           {(batVenues.length > 0 || bowlVenues.length > 0) && (
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
               {bats && batVenues.length > 0 && (
-                <Section n={5} title="Best grounds · bat" aside="3+ innings">
+                <Section n={7} title="Best grounds · bat" aside="3+ innings">
                   <VenueTable rows={batVenues} cols={["Inns", "Runs", "Avg", "SR"]} hot={1}
                     cells={(v) => [fmt(v.bat_innings), fmt(v.runs), fmt(v.bat_avg, 2), fmt(v.bat_sr, 1)]} />
                 </Section>
               )}
               {bowls && bowlVenues.length > 0 && (
-                <Section n={6} title="Best grounds · ball" aside="10+ overs">
+                <Section n={8} title="Best grounds · ball" aside="10+ overs">
                   <VenueTable rows={bowlVenues} cols={["Overs", "Wkts", "Econ"]} hot={1}
                     cells={(v) => [overs(v.balls_bowled), fmt(v.wickets), fmt(v.bowl_econ, 2)]} />
                 </Section>
@@ -245,7 +267,7 @@ function Career({ formats, active }: { formats: FormatStats[]; active?: Format }
   const row = (f: FormatStats) => cn(f.format === active && "bg-signal-soft hover:bg-signal-soft");
   return (
     <div className="space-y-10">
-      <Section n={7} title="Career · batting">
+      <Section n={9} title="Career · batting">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -271,7 +293,7 @@ function Career({ formats, active }: { formats: FormatStats[]; active?: Format }
         </div>
       </Section>
       {bowled.length > 0 && (
-        <Section n={8} title="Career · bowling">
+        <Section n={10} title="Career · bowling">
           <div className="border-y">
             <Table>
               <TableHeader>

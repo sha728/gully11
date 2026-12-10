@@ -36,7 +36,7 @@ v1 ships all three modules at a usable depth; v2 adds polish and breadth.
 
 | Module | v1 (must ship) | v2 (later) |
 | --- | --- | --- |
-| Stats | Player search, profile (career + by format + by season), batting/bowling splits by phase (powerplay, middle, death), head-to-head compare of 2 players, venue page | Team ELO rankings, matchup stats (batter vs bowler), yearly Wrapped, women's cricket |
+| Stats | Player search, profile (career + by format + by season), batting/bowling splits by phase (powerplay, middle, death) and against pace/spin and left/right-handers, head-to-head compare of 2 players, venue page | Team ELO rankings, batter v bowler head to head, yearly Wrapped, women's cricket |
 | XI Builder | Spin era + nation, draft XI with role rules (min bowlers, 1 keeper), 5-match series vs World XI, ball-by-ball commentary feed, shareable challenge link, daily seeded challenge | Global leaderboard, custom World XI, XI vs XI between two friends live |
 | Auction | Rooms with code, 2–10 franchises, humans + AI bots, mock (mini) and mega modes, full rule engine, live purse/squad panel, accelerated rounds, auction summary | Retentions/RTM pre-phase for mega mode, trade window, auction replays |
 | Season sim | Post-auction round-robin + playoffs using the shared simulator, points table, top performers | Watch any match ball by ball, awards (Orange/Purple Cap equivalents) |
@@ -167,7 +167,8 @@ The stats module is the cheapest to build and doubles as the test that the data 
 
 - **Search:** fuzzy name search (Postgres `pg_trgm`), filters by country, role, format.
 - **Player profile:** career table by format; season-by-season line chart of average and strike rate; phase splits (powerplay, middle, death) for batting and bowling; dismissal types; best venues.
-- **Compare:** any two players side by side, same format and date range, with a radar chart of normalised metrics.
+- **Matchups:** on the profile, batting against pace and spin and bowling against left- and right-handers, per format family (Test, ODI, all T20). Besides average and strike rate, each split shows runs and wickets against par: what an average player got against the same kind of opponent in the same competitions, years and phases (from `player_matchups`, the table the simulator's matchup factors use).
+- **Compare:** any two players side by side, same format and date range, with a radar chart of normalised metrics, plus their career matchups.
 - **Venue page:** average first-innings score, chasing win %, pace vs spin wickets share.
 - **Cross-links:** "Draft in XI Builder" and "Last auction price" buttons on every profile.
 

@@ -62,7 +62,8 @@ def build(row: dict[str, Any]) -> Matchup:
 
 
 def for_player(conn, player_id: str, fam: str | None = None) -> list[Matchup]:
-    """Every matchup split for a player (one family if given), in a fixed order."""
+    """Every matchup split for a player (one family if given), in a fixed order.
+    Men's cricket only: women's formats have no family (pass fam=None for all)."""
     rows = conn.execute(
         "SELECT * FROM player_matchups WHERE player_id = %s" + (" AND fam = %s" if fam else ""),
         (player_id, fam) if fam else (player_id,)).fetchall()

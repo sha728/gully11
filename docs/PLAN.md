@@ -18,7 +18,7 @@ The app wins on integration, not on any single feature. Everything runs off **on
 2. A fan can draft an XI and play a simulated 5-match series against a World XI, solo or against a friend.
 3. Up to 10 friends (or 1 human plus AI bots) can run a full IPL-rules auction in real time, then watch the simulated season.
 
-**Out of scope for v1:** live scores, accounts with passwords, payments or prizes, native mobile apps, women's cricket (planned for v2; the data exists).
+**Out of scope for v1:** live scores, accounts with passwords, payments or prizes, native mobile apps.
 
 ## Reference products
 
@@ -36,7 +36,7 @@ v1 ships all three modules at a usable depth; v2 adds polish and breadth.
 
 | Module | v1 (must ship) | v2 (later) |
 | --- | --- | --- |
-| Stats | Player search, profile (career + by format + by season), batting/bowling splits by phase (powerplay, middle, death) and against pace/spin and left/right-handers, head-to-head compare of 2 players, venue page | Team ELO rankings, yearly Wrapped, women's cricket |
+| Stats | Player search, profile (career + by format + by season), batting/bowling splits by phase (powerplay, middle, death) and against pace/spin and left/right-handers, head-to-head compare of 2 players, venue page | Team ELO rankings, yearly Wrapped, women's XI Builder and WPL auction |
 | XI Builder | Spin era + nation, draft XI with role rules (min bowlers, 1 keeper), 5-match series vs World XI, ball-by-ball commentary feed, shareable challenge link, daily seeded challenge | Global leaderboard, custom World XI, XI vs XI between two friends live |
 | Auction | Rooms with code, 2–10 franchises, humans + AI bots, mock (mini) and mega modes, full rule engine, live purse/squad panel, accelerated rounds, auction summary | Retentions/RTM pre-phase for mega mode, trade window, auction replays |
 | Season sim | Post-auction round-robin + playoffs using the shared simulator, points table, top performers | Watch any match ball by ball, awards (Orange/Purple Cap equivalents) |
@@ -169,6 +169,7 @@ The stats module is the cheapest to build and doubles as the test that the data 
 - **Player profile:** career table by format; season-by-season line chart of average and strike rate; phase splits (powerplay, middle, death) for batting and bowling; dismissal types; best venues.
 - **Matchups:** on the profile, batting against pace and spin and bowling against left- and right-handers, per format family (Test, ODI, all T20). Besides average and strike rate, each split shows runs and wickets against par: what an average player got against the same kind of opponent in the same competitions, years and phases (from `player_matchups`, the table the simulator's matchup factors use).
 - **Compare:** any two players side by side, same format and date range, with a radar chart of normalised metrics, plus their career matchups and every ball they bowled to each other (both ways round).
+- **Women's cricket:** the stats pages cover women's ODIs, T20Is, the WPL and all women's T20 as formats of their own (`W-ODI`, `W-T20I`, `WPL`, `W-T20`), so no number ever mixes men's and women's cricket. A Men / Women switch in the header flips search, the players and grounds lists and compare; a `?g=w` in a link carries it. Players have a `gender`. Women's Tests are left out (too few in the data). The simulator, XI Builder and auction stay men's only for now, and so do the pace/spin matchups.
 - **Batter v bowler:** `player_h2h` holds every pair with 6+ balls between them per format (about 300k rows). Player pages list rivals (24+ balls): the bowlers who got them out most and the ones they scored most off, and as a bowler the batters they dismissed most and the ones who scored most off them.
 - **Venue page:** average first-innings score, chasing win %, pace vs spin wickets share.
 - **Cross-links:** "Draft in XI Builder" and "Last auction price" buttons on every profile.

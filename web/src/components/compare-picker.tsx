@@ -9,17 +9,17 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { displayName, FORMAT_LABEL, FORMATS, type Format } from "@/lib/api";
+import { displayName, FORMAT_LABEL, formatsFor, genderOf, type Format, type Gender } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type P = { id: string; name: string } | null;
 
-function PlayerSlot({ label, tone, value, onChange }: {
-  label: string; tone: "a" | "b"; value: P; onChange: (p: P) => void;
+function PlayerSlot({ label, tone, value, onChange, gender }: {
+  label: string; tone: "a" | "b"; value: P; onChange: (p: P) => void; gender: Gender;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const { players, loading } = useLookup(q, false);
+  const { players, loading } = useLookup(q, false, gender);
   return (
     <div className="min-w-0 flex-1">
       <div className="label mb-1.5 flex items-center gap-2">
@@ -93,16 +93,16 @@ export function ComparePicker({ a, b, format, from, to }: {
 
   return (
     <div className="grid grid-cols-1 gap-5 border bg-card p-4 sm:p-5 lg:grid-cols-[1fr_auto_1fr_auto] lg:items-start">
-      <PlayerSlot label="Player A" tone="a" value={a} onChange={(p) => push({ a: p })} />
+      <PlayerSlot label="Player A" tone="a" value={a} onChange={(p) => push({ a: p })} gender={genderOf(format)} />
       <div className="hidden self-center pt-5 font-display text-3xl font-extrabold text-muted-foreground lg:block">VS</div>
-      <PlayerSlot label="Player B" tone="b" value={b} onChange={(p) => push({ b: p })} />
+      <PlayerSlot label="Player B" tone="b" value={b} onChange={(p) => push({ b: p })} gender={genderOf(format)} />
       <div className="flex flex-wrap items-end gap-3 lg:border-l lg:pl-5">
         <div>
           <div className="label mb-1.5">Format</div>
           <Select value={format} onValueChange={(v) => push({ f: v as Format })}>
             <SelectTrigger className="h-11 w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {FORMATS.map((f) => <SelectItem key={f} value={f}>{FORMAT_LABEL[f]}</SelectItem>)}
+              {formatsFor(genderOf(format)).map((f) => <SelectItem key={f} value={f}>{FORMAT_LABEL[f]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

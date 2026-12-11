@@ -122,6 +122,6 @@ def compare(
             raise HTTPException(404, f"Player not found: {pid}")
         totals = _totals(conn, pid, format, from_year, to_year) or dict.fromkeys(AGG_COLS, 0)
         players.append(ComparedPlayer(**p, totals=totals, metrics=_metrics(conn, totals, format),
-                                      matchups=mu.for_player(conn, pid, mu.FAMILY[format])))
+                                      matchups=mu.for_player(conn, pid, mu.FAMILY[format]) if format in mu.FAMILY else []))
     return Comparison(format=format, from_year=from_year, to_year=to_year,
                       min_balls_for_percentiles=MIN_BALLS, min_sample_to_rank=MIN_SAMPLE, players=players)

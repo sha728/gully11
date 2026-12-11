@@ -7,14 +7,20 @@ import {
   Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { API_URL, displayName, ROLE_LABEL, type PlayerSummary, type VenueSummary } from "@/lib/api";
+import { API_URL, displayName, ROLE_LABEL, type Gender, type PlayerSummary, type VenueSummary } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const Ctx = createContext<{ open: () => void }>({ open: () => {} });
 export const useSearchPalette = () => useContext(Ctx);
 
 /** Debounced player + venue lookup against the API; latest keystroke wins. */
-export function useLookup(q: string, withVenues = true) {
+/** The Men / Women switch, as the browser sees it (the cookie the header sets). */
+export function cookieGender(): Gender {
+  if (typeof document === "undefined") return "male";
+  return /(?:^|; )gully_g=w(?:;|$)/.test(document.cookie) ? "female" : "male";
+}
+
+export function useLookup(q: string, withVenues = true, gender?: Gender) {
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [venues, setVenues] = useState<VenueSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -27,13 +33,14 @@ export function useLookup(q: string, withVenues = true) {
       return;
     }
     const mine = ++seq.current;
+    const g = gender ?? cookieGender();
     setLoading(true);
     const t = setTimeout(async () => {
       try {
         const [p, v] = await Promise.all([
-          fetch(`${API_URL}/players?q=${encodeURIComponent(term)}&limit=8`).then((r) => r.json()),
+          fetch(`${API_URL}/players?q=${encodeURIComponent(term)}&limit=8&gender=${g}`).then((r) => r.json()),
           withVenues
-            ? fetch(`${API_URL}/venues?q=${encodeURIComponent(term)}&limit=4`).then((r) => r.json())
+            ? fetch(`${API_URL}/venues?q=${encodeURIComponent(term)}&limit=4&gender=${g}`).then((r) => r.json())
             : Promise.resolve([]),
         ]);
         if (mine !== seq.current) return;
@@ -49,7 +56,7 @@ export function useLookup(q: string, withVenues = true) {
       }
     }, 140);
     return () => clearTimeout(t);
-  }, [q, withVenues]);
+  }, [q, withVenues, gender]);
   return { players, venues, loading };
 }
 

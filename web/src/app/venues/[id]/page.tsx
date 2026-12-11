@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { Bar, FormatTabs, Nothing, PageHeader, Scoreboard, Section } from "@/components/blocks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, fmt, FORMAT_LABEL, FORMATS, mainFormat, NotFound, overs, type Format, type VenuePage,
+  api, displayName, fmt, FORMAT_LABEL, FORMATS, formatsFor, genderOf, mainFormat, NotFound, overs, type Format, type VenuePage,
 } from "@/lib/api";
+import { siteGender } from "@/lib/gender";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ format?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ format?: string; g?: string }> };
 
 async function load(id: string, format?: Format): Promise<VenuePage> {
   try {
@@ -29,10 +30,16 @@ export default async function VenueView({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
   const base = await load(id);
-  const available = FORMATS.filter((f) => base.formats.some((x) => x.format === f));
-  const busiest = mainFormat([...base.formats]);
+  // Tabs for the side the switch is on (or the one the linked format belongs to); a
+  // ground that has only hosted the other side shows that instead.
+  const asked = FORMATS.includes(sp.format as Format) ? (sp.format as Format) : undefined;
+  const gender = asked ? genderOf(asked) : await siteGender(sp.g);
+  const played = FORMATS.filter((f) => base.formats.some((x) => x.format === f));
+  const mine = played.filter((f) => formatsFor(gender).includes(f));
+  const available = mine.length ? mine : played;
+  const busiest = mainFormat(base.formats.filter((x) => available.includes(x.format)));
   const format = available.includes(sp.format as Format) ? (sp.format as Format) : busiest;
-  const page = format === busiest ? base : await load(id, format);
+  const page = format ? await load(id, format) : base;
   const cur = page.formats.find((f) => f.format === format);
   const { venue } = page;
   const recentDelta = cur?.avg_first_innings && cur.avg_first_innings_recent

@@ -134,3 +134,46 @@ def test_compare_includes_matchups_for_the_format_family(client):
     kohli, bumrah = r["players"]
     assert kohli["matchups"] and {m["fam"] for m in kohli["matchups"]} == {"T20"}
     assert any(m["role"] == "bowl" and m["split"] in ("L", "R") for m in bumrah["matchups"])
+
+
+# ------------------------------------------------------------- women's cricket
+WOMENS = {"W-ODI", "W-T20I", "WPL", "W-T20"}
+
+
+def _find(client, q, gender):
+    items = client.get("/api/v1/players", params={"q": q, "gender": gender}).json()["items"]
+    return items[0] if items else None
+
+
+def test_gender_filter_splits_search(client):
+    w = _find(client, "smriti mandhana", "female")
+    assert w and "Mandhana" in (w["full_name"] or w["name"]) and w["gender"] == "female"
+    assert all(p["gender"] == "female" for p in
+               client.get("/api/v1/players", params={"gender": "female", "limit": 50}).json()["items"])
+    # Men's search never turns up women, and the other way round.
+    assert _find(client, "smriti mandhana", "male") is None or \
+        "Mandhana" not in (_find(client, "smriti mandhana", "male")["full_name"] or "")
+    men = client.get("/api/v1/players", params={"gender": "male", "limit": 50}).json()["items"]
+    assert men and all(p["gender"] == "male" for p in men)
+
+
+def test_womens_player_has_only_womens_formats(client):
+    w = _find(client, "smriti mandhana", "female")
+    prof = client.get(f"/api/v1/players/{w['id']}").json()
+    fmts = {f["format"] for f in prof["formats"]}
+    assert {"W-ODI", "W-T20I", "WPL"} <= fmts and fmts <= WOMENS
+    t20 = {f["format"]: f for f in prof["formats"]}
+    assert t20["W-T20"]["runs"] >= t20["W-T20I"]["runs"] + t20["WPL"]["runs"]
+    assert prof["player"]["gender"] == "female" and prof["player"]["country"] == "India"
+    # And a men's player has none of them.
+    kohli = client.get("/api/v1/players/ba607b88").json()
+    assert not {f["format"] for f in kohli["formats"]} & WOMENS
+
+
+def test_womens_format_lists_and_head_to_head(client):
+    top = client.get("/api/v1/players", params={"format": "WPL", "sort": "runs", "limit": 5}).json()["items"]
+    assert len(top) == 5 and all(p["gender"] == "female" for p in top)
+    assert top == sorted(top, key=lambda p: -p["runs"])
+    w = _find(client, "smriti mandhana", "female")
+    r = client.get(f"/api/v1/players/{w['id']}/rivals", params={"format": "W-T20"}).json()
+    assert r["nemeses"] and all(m["batter_id"] == w["id"] and m["balls"] >= 24 for m in r["nemeses"])

@@ -67,7 +67,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground md:justify-self-end md:text-right">
                   Ball-by-ball data from <a className="underline underline-offset-2 hover:text-foreground" href="https://cricsheet.org/">Cricsheet</a>{" "}
                   (<a className="underline underline-offset-2 hover:text-foreground" href="https://cricsheet.org/licensing/">ODC-BY</a>):
-                  men&apos;s Tests from Dec 2001, ODIs from 2002, T20Is from 2005 and every IPL match. A few older
+                  men&apos;s Tests from Dec 2001, ODIs from 2002, T20Is from 2005 and every IPL match; women&apos;s ODIs from 2007, T20Is from 2009 and every WPL match. A few older
                   internationals are missing, so some career totals sit below the official ones. Names from
                   Wikidata (CC0); player details from Wikipedia (CC BY-SA 4.0).
                 </p>

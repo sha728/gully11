@@ -1,3 +1,4 @@
+import { PageSide } from "@/components/gender-switch";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -47,6 +48,7 @@ export default async function VenueView({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-12">
+      {format && <PageSide gender={genderOf(format)} />}
       <div>
         <PageHeader
           kicker={[venue.city, `${fmt(venue.matches)} matches`, `${venue.first_match.slice(0, 4)}–${venue.last_match.slice(0, 4)}`].filter(Boolean).join(" · ")}

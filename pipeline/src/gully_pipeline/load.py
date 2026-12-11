@@ -39,6 +39,7 @@ TABLES = {
     "player_teams": "SELECT * FROM player_teams",
     "player_opening": "SELECT * FROM player_opening",
     "player_h2h": "SELECT * FROM player_h2h",
+    "player_splits": "SELECT * FROM player_splits",
 }
 
 

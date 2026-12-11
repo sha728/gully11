@@ -152,7 +152,8 @@ export function SearchPaletteProvider({ children }: { children: React.ReactNode 
 }
 
 /** The fake input that opens the palette (header and home hero). */
-export function SearchTrigger({ size = "sm", className }: { size?: "sm" | "lg"; className?: string }) {
+/** collapse: just the magnifying glass between md and lg, where the header nav needs the room. */
+export function SearchTrigger({ size = "sm", className, collapse }: { size?: "sm" | "lg"; className?: string; collapse?: boolean }) {
   const { open } = useSearchPalette();
   const lg = size === "lg";
   return (
@@ -162,12 +163,13 @@ export function SearchTrigger({ size = "sm", className }: { size?: "sm" | "lg"; 
       className={cn(
         "group flex w-full items-center gap-3 border border-input bg-card text-left text-muted-foreground transition-colors hover:border-foreground/40",
         lg ? "h-14 px-4 text-base" : "h-8 px-2.5 text-xs",
+        collapse && "md:w-auto lg:w-full",
         className,
       )}
     >
       <MagnifyingGlassIcon className={lg ? "size-5" : "size-4"} />
-      <span className="flex-1 truncate">{lg ? "Search any player or ground since 2001" : "Search players, grounds"}</span>
-      <KbdGroup className="hidden sm:flex">
+      <span className={cn("flex-1 truncate", collapse && "md:hidden lg:inline")}>{lg ? "Search any player or ground since 2001" : "Search players, grounds"}</span>
+      <KbdGroup className={cn("hidden sm:flex", collapse && "md:hidden lg:flex")}>
         <Kbd>Ctrl</Kbd><Kbd>K</Kbd>
       </KbdGroup>
     </button>

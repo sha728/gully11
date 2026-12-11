@@ -23,6 +23,8 @@ from pathlib import Path
 
 import duckdb
 
+from .gamestate import build_impact
+
 # Tests have no powerplay or death overs, so Cricsheet phases are null. Reuse the same
 # three labels for the age of the ball: new ball (overs 0-14 of an innings), middle
 # (15-79) and old ball (80+, around the second new ball). Real Tests since 2001: runs
@@ -158,6 +160,15 @@ w AS (
 fl AS (
     SELECT pid, {k}, sum(catches) AS catches, sum(stumpings) AS stumpings
     FROM field_inn GROUP BY ALL
+),
+-- Impact and Wins added (gamestate.py), limited-overs matches the model covers.
+im AS (
+    SELECT pid, {k},
+           sum(bat_wpa) AS wpa_bat, sum(bat_impact) AS impact_bat,
+           sum(bat_balls) AS impact_bat_balls, sum(bat_inns) AS impact_bat_inns,
+           sum(bowl_wpa) AS wpa_bowl, -sum(bowl_impact) AS runs_saved,
+           sum(bowl_balls) AS impact_bowl_balls
+    FROM imp_inn GROUP BY ALL
 )
 SELECT pid AS player_id, {k},
        matches::INTEGER AS matches,
@@ -183,11 +194,19 @@ SELECT pid AS player_id, {k},
        round(balls_bowled / nullif(wickets, 0), 2) AS bowl_sr,
        round(100.0 * dot_balls / nullif(balls_bowled, 0), 2) AS bowl_dot_pct,
        coalesce(catches, 0)::INTEGER AS catches,
-       coalesce(stumpings, 0)::INTEGER AS stumpings
+       coalesce(stumpings, 0)::INTEGER AS stumpings,
+       round(coalesce(wpa_bat, 0), 3) AS wpa_bat,
+       round(coalesce(impact_bat, 0), 1) AS impact_bat,
+       coalesce(impact_bat_balls, 0)::INTEGER AS impact_bat_balls,
+       coalesce(impact_bat_inns, 0)::INTEGER AS impact_bat_inns,
+       round(coalesce(wpa_bowl, 0), 3) AS wpa_bowl,
+       round(coalesce(runs_saved, 0), 1) AS runs_saved,
+       coalesce(impact_bowl_balls, 0)::INTEGER AS impact_bowl_balls
 FROM s
 LEFT JOIN b USING (pid, {k})
 LEFT JOIN w USING (pid, {k})
 LEFT JOIN fl USING (pid, {k})
+LEFT JOIN im USING (pid, {k})
 ORDER BY player_id, {k};
 """
 
@@ -920,6 +939,127 @@ GROUP BY ALL ORDER BY player_id, format;
 """
 
 
+# Career splits for the player page and Compare, per format: the same batting and
+# bowling numbers cut four ways. Career only: per season it would be ~900k rows.
+#   innings     - limited overs: 'set' when the player's team batted first, 'chase' when
+#                 it batted second (a bowler in the first innings is chasing later).
+#                 Tests: the match innings, '1' to '4'.
+#   position    - batting only: '1' to '11', the order batters came to the crease
+#                 (both openers from the first ball, the striker first).
+#   result      - 'won', 'lost' or, in Tests, 'drawn' (ties and no results left out).
+#   opposition  - the other team.
+# Runs off the bat; batting outs are dismissals that end an innings (run outs count,
+# so does an innings with no ball faced),
+# bowling wickets are those credited to the bowler.
+SPLITS_SQL = f"""
+CREATE OR REPLACE TEMP TABLE bat_order AS
+WITH seq AS (
+    SELECT match_id, innings, batter_id, non_striker_id,
+           row_number() OVER (PARTITION BY match_id, innings ORDER BY over, ball_in_over) AS n
+    FROM d
+),
+ap AS (
+    SELECT match_id, innings, batter_id AS pid, 2 * n AS k FROM seq
+    UNION ALL SELECT match_id, innings, non_striker_id, 2 * n + 1 FROM seq
+),
+arrived AS (SELECT match_id, innings, pid, min(k) AS k FROM ap WHERE pid IS NOT NULL GROUP BY ALL)
+SELECT match_id, innings, pid,
+       row_number() OVER (PARTITION BY match_id, innings ORDER BY k) AS pos
+FROM arrived;
+
+CREATE OR REPLACE TEMP TABLE split_ball AS
+SELECT f.format, f.season, d.match_id, d.innings, d.match_type,
+       d.batting_team, d.bowling_team, d.batter_id, d.non_striker_id, d.bowler_id, d.player_out_id,
+       d.runs_batter, d.wides, d.noballs, d.is_four, d.is_six, d.is_legal,
+       d.is_wicket, d.wicket_kind, d.bowler_credited,
+       CASE WHEN m.winner IS NOT NULL THEN m.winner
+            WHEN m.match_type = 'Test' AND m.result = 'draw' THEN '-draw-' END AS winner
+FROM d JOIN match_formats f USING (match_id) JOIN m USING (match_id)
+WHERE d.innings <= CASE WHEN d.match_type = 'Test' THEN 4 ELSE 2 END;
+
+-- Every innings a player batted in (facing or not), with what they scored and whether out.
+CREATE OR REPLACE TEMP TABLE split_bat AS
+WITH app AS (
+    SELECT DISTINCT format, season, match_id, innings, match_type, batting_team, bowling_team, winner, pid
+    FROM (SELECT *, batter_id AS pid FROM split_ball UNION ALL SELECT *, non_striker_id FROM split_ball)
+    WHERE pid IS NOT NULL
+),
+faced AS (
+    SELECT format, match_id, innings, batter_id AS pid,
+           sum(runs_batter) AS runs,
+           count(*) FILTER (WHERE wides = 0) AS balls,
+           count(*) FILTER (WHERE wides = 0 AND runs_batter = 0) AS dots,
+           count(*) FILTER (WHERE is_four) AS fours,
+           count(*) FILTER (WHERE is_six) AS sixes
+    FROM split_ball WHERE batter_id IS NOT NULL GROUP BY ALL
+),
+outs AS (
+    SELECT DISTINCT format, match_id, innings, player_out_id AS pid FROM split_ball
+    WHERE is_wicket AND player_out_id IS NOT NULL AND wicket_kind NOT IN {NOT_OUT_KINDS}
+)
+SELECT a.format, a.season, a.match_id, a.pid,
+       CASE WHEN a.match_type = 'Test' THEN a.innings::VARCHAR
+            WHEN a.innings = 1 THEN 'set' ELSE 'chase' END AS inn,
+       o.pos::VARCHAR AS pos,
+       CASE WHEN a.winner = '-draw-' THEN 'drawn' WHEN a.winner = a.batting_team THEN 'won'
+            WHEN a.winner IS NOT NULL THEN 'lost' END AS res,
+       a.bowling_team AS opp,
+       coalesce(f.runs, 0) AS runs, coalesce(f.balls, 0) AS balls, coalesce(f.dots, 0) AS dots,
+       coalesce(f.fours, 0) AS fours, coalesce(f.sixes, 0) AS sixes,
+       x.pid IS NOT NULL AS out
+FROM app a
+LEFT JOIN faced f USING (format, match_id, innings, pid)
+LEFT JOIN outs x USING (format, match_id, innings, pid)
+LEFT JOIN bat_order o USING (match_id, innings, pid);
+
+CREATE OR REPLACE TEMP TABLE split_bowl AS
+SELECT format, season, match_id, bowler_id AS pid,
+       CASE WHEN match_type = 'Test' THEN innings::VARCHAR
+            WHEN innings = 2 THEN 'set' ELSE 'chase' END AS inn,
+       CASE WHEN winner = '-draw-' THEN 'drawn' WHEN winner = bowling_team THEN 'won'
+            WHEN winner IS NOT NULL THEN 'lost' END AS res,
+       batting_team AS opp,
+       count(*) FILTER (WHERE is_legal) AS balls,
+       sum(runs_batter + wides + noballs) AS runs,
+       count(*) FILTER (WHERE bowler_credited) AS wkts,
+       count(*) FILTER (WHERE is_legal AND runs_batter + wides + noballs = 0) AS dots
+FROM split_ball WHERE bowler_id IS NOT NULL
+GROUP BY ALL;
+
+CREATE OR REPLACE TABLE player_splits AS
+WITH bat AS (
+    SELECT pid, format, s.split, s.value,
+           count(DISTINCT match_id) AS bat_matches, count(*) AS bat_innings,
+           sum(runs) AS runs, sum(balls) AS balls_faced, count(*) FILTER (WHERE out) AS outs,
+           sum(dots) AS bat_dots, sum(fours) AS fours, sum(sixes) AS sixes
+    FROM split_bat,
+         LATERAL (VALUES ('innings', inn), ('position', pos), ('result', res), ('opposition', opp)) s(split, value)
+    WHERE s.value IS NOT NULL
+    GROUP BY ALL
+),
+bowl AS (
+    SELECT pid, format, s.split, s.value,
+           count(DISTINCT match_id) AS bowl_matches, count(*) FILTER (WHERE balls > 0) AS bowl_innings,
+           sum(balls) AS balls_bowled, sum(runs) AS runs_conceded, sum(wkts) AS wickets, sum(dots) AS bowl_dots
+    FROM split_bowl,
+         LATERAL (VALUES ('innings', inn), ('result', res), ('opposition', opp)) s(split, value)
+    WHERE s.value IS NOT NULL
+    GROUP BY ALL
+)
+SELECT pid AS player_id, format, split, value,
+       coalesce(bat_matches, 0)::INTEGER AS bat_matches, coalesce(bat_innings, 0)::INTEGER AS bat_innings,
+       coalesce(runs, 0)::INTEGER AS runs, coalesce(balls_faced, 0)::INTEGER AS balls_faced,
+       coalesce(outs, 0)::INTEGER AS outs, coalesce(bat_dots, 0)::INTEGER AS bat_dots,
+       coalesce(fours, 0)::INTEGER AS fours, coalesce(sixes, 0)::INTEGER AS sixes,
+       coalesce(bowl_matches, 0)::INTEGER AS bowl_matches, coalesce(bowl_innings, 0)::INTEGER AS bowl_innings,
+       coalesce(balls_bowled, 0)::INTEGER AS balls_bowled, coalesce(runs_conceded, 0)::INTEGER AS runs_conceded,
+       coalesce(wickets, 0)::INTEGER AS wickets, coalesce(bowl_dots, 0)::INTEGER AS bowl_dots
+FROM bat FULL JOIN bowl USING (pid, format, split, value)
+WHERE pid IN (SELECT id FROM players)
+ORDER BY player_id, format, split, value;
+"""
+
+
 def build(parquet_dir: Path, people_csv: Path, db_path: Path) -> dict[str, int]:
     """Build all player tables into ``db_path``. Returns row counts per table."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -961,6 +1101,9 @@ def build(parquet_dir: Path, people_csv: Path, db_path: Path) -> dict[str, int]:
             con.execute("ALTER TABLE wd ADD COLUMN country VARCHAR")
         con.execute(FORMATS_SQL)
         con.execute(INNINGS_SQL)
+        fit = build_impact(con)
+        if fit:
+            print("game-state model:", ", ".join(f"{k} {v}" for k, v in fit.items()))
         con.execute(stats_sql("player_format_stats", ["format"]))
         con.execute(stats_sql("player_season_stats", ["format", "season"]))
         con.execute(CONTEXT_SQL)
@@ -979,8 +1122,9 @@ def build(parquet_dir: Path, people_csv: Path, db_path: Path) -> dict[str, int]:
         con.execute(PLAYER_TEAMS_SQL)
         con.execute(OPENING_SQL)
         con.execute(h2h_sql(H2H_MIN_BALLS))
+        con.execute(SPLITS_SQL)
         tables = ["players", "player_format_stats", "player_season_stats", "player_phase_stats",
                   "player_phase_form", "player_matchups", "league_strength", "venues", "venue_format_stats",
                   "player_dismissals", "player_wicket_kinds", "player_venue_stats", "legends", "player_teams", "player_opening",
-                  "player_h2h"]
+                  "player_h2h", "player_splits"]
         return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in tables}

@@ -215,3 +215,82 @@ def test_womens_matches_get_womens_formats(tmp_path):
         assert (a["matches"], a["runs"], a["balls_faced"]) == (1, 4, 2)
         w = row(con, "select * from player_format_stats where player_id='id_a' and format='WPL'")
         assert (w["matches"], w["runs"]) == (1, 4)
+
+
+def test_splits(db):
+    # Mumbai batted first and lost; C bowled for Chennai, who chased later and won.
+    def split(pid, kind):
+        return {r[0]: r[1:] for r in db.execute(
+            "select value, bat_innings, runs, balls_faced, outs, balls_bowled, runs_conceded, wickets "
+            "from player_splits where player_id = ? and format = 'IPL' and split = ? order by value",
+            [pid, kind]).fetchall()}
+    assert split("id_a", "innings") == {"set": (1, 4, 2, 1, 0, 0, 0)}
+    assert split("id_a", "position") == {"1": (1, 4, 2, 1, 0, 0, 0)}
+    assert split("id_b", "position") == {"2": (1, 1, 1, 1, 0, 0, 0)}     # run out still counts as out
+    assert split("id_a", "result") == {"lost": (1, 4, 2, 1, 0, 0, 0)}
+    assert split("id_a", "opposition") == {"Chennai Super Kings": (1, 4, 2, 1, 0, 0, 0)}
+    # Bowling in the first innings means your side chases: 3 legal balls, 6 runs, 1 wicket.
+    assert split("id_c", "innings") == {"chase": (0, 0, 0, 0, 3, 6, 1)}
+    assert split("id_c", "result") == {"won": (0, 0, 0, 0, 3, 6, 1)}
+    assert split("id_c", "opposition") == {"Mumbai Indians": (0, 0, 0, 0, 3, 6, 1)}
+    assert split("id_c", "position") == {}                               # never batted
+
+
+def test_impact_and_wins_added(tmp_path, monkeypatch):
+    # One match can't fit a model, so pin one: resources fall evenly with balls and
+    # wickets, and a bigger projected total (first innings) means a better chance.
+    from gully_pipeline import aggregate, gamestate
+    monkeypatch.setattr(gamestate, "resource_table", lambda cells: [
+        (f, bl, w, bl / mb * (1 - w / 10)) for f, mb in gamestate.FAMILIES.items()
+        for bl in range(mb + 1) for w in range(11)])
+    monkeypatch.setattr(gamestate, "fit_logistic", lambda rows: [0.0, 6.0, 0.0, 0.0])
+    pq_dir = tmp_path / "pq"
+    write_parquet([("1", MATCH)], pq_dir)
+    people = tmp_path / "people.csv"
+    people.write_text("identifier,name,unique_name,key_cricinfo\n"
+                      "id_a,A Batter,A Batter,101\nid_b,B Runner,B Runner,102\nid_c,C Bowler,C Bowler,103\n")
+    db_path = tmp_path / "t.duckdb"
+    aggregate.build(pq_dir, people, db_path)
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        a = row(con, "select * from player_format_stats where player_id='id_a' and format='IPL'")
+        b = row(con, "select * from player_format_stats where player_id='id_b' and format='IPL'")
+        c = row(con, "select * from player_format_stats where player_id='id_c' and format='IPL'")
+        assert (a["impact_bat_balls"], a["impact_bat_inns"], c["impact_bowl_balls"]) == (2, 1, 3)
+        # Par is 6 (the only innings). A: a four (+4, less a ball's resources) then out
+        # (a tenth of what's left). B: one run, then run out at the death.
+        par = 6
+        four = 4 - par / 120
+        out = -par * (118 / 120 - 117 / 120 * 0.9)
+        assert abs(a["impact_bat"] - round(four + out, 1)) < 0.11
+        assert a["impact_bat"] > 0 > b["impact_bat"] - 1
+        # The bowler gets every change the other way round, the wide (1 run) included.
+        assert abs(c["runs_saved"] + a["impact_bat"] + b["impact_bat"] + 1) < 0.2
+        assert c["wpa_bowl"] < -(a["wpa_bat"] + b["wpa_bat"]) + 1e-6
+        # The IPL match counts in all T20 too, with the same credit.
+        t = row(con, "select * from player_format_stats where player_id='id_a' and format='T20'")
+        assert t["wpa_bat"] == a["wpa_bat"] and t["impact_bat"] == a["impact_bat"]
+
+
+def test_win_probability_fit_recovers_known_curve():
+    from gully_pipeline.gamestate import fit_logistic
+    import math
+    truth = [0.2, -5.0, 1.0, 0.3]
+    rows = []
+    for fi in range(-10, 11):
+        for ui in range(0, 11):
+            f, u = fi / 20, ui / 10
+            p = 1 / (1 + math.exp(-(truth[0] + truth[1] * f + truth[2] * f * u + truth[3] * u)))
+            rows.append((f, u, 1000 * p, 1000))
+    assert all(abs(x - y) < 1e-3 for x, y in zip(fit_logistic(rows), truth))
+
+
+def test_resources_are_monotone():
+    from gully_pipeline.gamestate import resource_table
+    # Noisy cells: a thin cell out of line with its neighbours gets pooled and evened out.
+    cells = [("T20", bl, w, bl / 120 * (1 - w / 10) * 100 * (1.4 if (bl, w) == (60, 3) else 1), 100)
+             for bl in range(1, 121) for w in range(10)]
+    r = {(f, bl, w): v for f, bl, w, v in resource_table(cells) if f == "T20"}
+    assert r[("T20", 120, 0)] > r[("T20", 60, 0)] > r[("T20", 60, 5)] > 0
+    assert r[("T20", 0, 0)] == 0 and r[("T20", 100, 10)] == 0
+    assert all(r[("T20", bl, w)] >= r[("T20", bl - 1, w)] for bl in range(1, 121) for w in range(11))
+    assert all(r[("T20", bl, w)] <= r[("T20", bl, w - 1)] for bl in range(121) for w in range(1, 11))

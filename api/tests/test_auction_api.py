@@ -142,3 +142,51 @@ def test_taking_a_team_in_the_replay_takes_its_real_squad(client):
     assert [s["id"] for s in you.squad] == [s["id"] for s in m["squads"][target]]
     assert you.purse == m["purse"][target]
     assert [s["id"] for s in r.franchises[start.id].squad] == [s["id"] for s in m["squads"][start.id]]
+
+
+def test_squads_room_skips_the_auction(client):
+    """Squads mode: the real 2026 squads, friends pick teams, start goes straight to the season."""
+    import time
+    from gully_api import db
+    from gully_api.auction.mini import build_squads
+    from gully_api.auction.pool import RULES
+    with db._pool.connection() as conn:
+        m = build_squads(conn)
+    assert m["lots"] == [] and sum(len(s) for s in m["squads"].values()) == 173 + 77
+    rules = RULES["squads"]
+    for fid, squad in m["squads"].items():
+        assert rules["squad_min"] <= len(squad) <= rules["squad_max"], fid
+        assert sum(m["players"][s["id"]]["overseas"] for s in squad) <= rules["overseas_max"], fid
+    green = next(p for p in m["players"].values() if p["name"] == "Cameron Green")
+    assert green["id"] in {s["id"] for s in m["squads"]["KKR"]}
+
+    host = client.post(f"{A}/rooms", json={"nickname": "Host", "mode": "squads", "humans": 2}).json()
+    code = host["code"]
+    state = client.get(f"{A}/rooms/{code}").json()
+    assert state["mode_name"] == "IPL 2026 squads" and state["total"] == 0
+    assert all(f["size"] >= rules["squad_min"] for f in state["franchises"])
+    want = "RCB" if host["franchise"] != "RCB" else "CSK"
+    guest = client.post(f"{A}/rooms/{code}/join", json={"nickname": "Guest", "franchise": want}).json()
+    assert guest["franchise"] == want
+
+    with client.websocket_connect(f"{A}/ws/rooms/{code}?token={host['token']}") as ws:
+        assert ws.receive_json()["host"]
+        ws.send_json({"type": "start"})
+        ended = until(ws, lambda msg: msg["type"] == "state" and msg["phase"] == "ended")
+    rcb = next(f for f in ended["result"]["franchises"] if f["id"] == want)
+    assert rcb["owner"] == "Guest" and len(rcb["squad"]) == len(m["squads"][want])
+    assert client.post(f"{A}/rooms/{code}/join", json={"nickname": "Late"}).status_code == 409
+
+    # The season picks up from there, like after any auction.
+    for _ in range(40):
+        s = client.get(f"{A}/rooms/{code}/season", params={"token": guest["token"]})
+        if s.status_code == 200:
+            break
+        time.sleep(0.25)
+    assert s.status_code == 200, s.text
+    try:
+        assert client.post(f"{A}/rooms/{code}/season/start", json={"token": host["token"]}).status_code == 200
+    finally:
+        with db._pool.connection() as conn:
+            conn.execute("DELETE FROM seasons WHERE code = %s", (code,))
+            conn.execute("DELETE FROM auction_rooms WHERE code = %s", (code,))

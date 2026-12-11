@@ -14,11 +14,12 @@ const RULES = [
   ["₹5–25 L", "bid steps, rising with the price"],
 ] as const;
 
-export default function AuctionPage() {
+export default async function AuctionPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  const { mode } = await searchParams;
   return (
     <div className="space-y-14">
       <PageHeader
-        kicker="IPL Auction · mega auction or the real 2026 auction"
+        kicker="IPL Auction · mega auction, the real 2026 auction, or skip straight to the season"
         title={<>Build a squad. <span className="text-signal">Outbid the room.</span></>}
         sub="Every player who has played the IPL in the last three seasons goes under the hammer, priced from their recent T20 form. Play with friends using a room code, or against AI franchises that bid by need and budget."
       />
@@ -35,7 +36,7 @@ export default function AuctionPage() {
 
       <div className="grid grid-cols-1 gap-14 lg:grid-cols-[1.3fr_1fr]">
         <Section n={1} title="Host a room">
-          <CreateRoom />
+          <CreateRoom initialMode={mode === "squads" || mode === "mini" ? mode : "mega"} />
         </Section>
         <Section n={2} title="Join with a code">
           <JoinRoom />

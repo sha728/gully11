@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from ..db import connection, get_conn
 from .live import ROOMS
-from .mini import build_mini
+from .mini import build_mini, build_squads
 from .pool import RULES, build_pool
 from .room import AuctionError, Room, room_code
 
@@ -24,7 +24,7 @@ class NewRoom(BaseModel):
     teams: int = Field(default=10, ge=2, le=10)
     humans: int = Field(default=1, ge=1, le=10)
     speed: Literal["normal", "fast"] = "normal"
-    mode: Literal["mega", "mini"] = "mega"
+    mode: Literal["mega", "mini", "squads"] = "mega"   # squads: real 2026 squads, no auction
 
 
 class Join(BaseModel):
@@ -36,10 +36,10 @@ class Join(BaseModel):
 def create_room(req: NewRoom, conn=Depends(get_conn)) -> dict[str, Any]:
     """Host a room: you get the first franchise; the rest wait for friends (``humans``)
     or are bots."""
-    teams = 10 if req.mode == "mini" else req.teams       # mini: the real ten franchises
+    teams = req.teams if req.mode == "mega" else 10     # mini and squads: the real ten franchises
     if req.humans > teams:
         raise HTTPException(422, "More people than franchises.")
-    replay = build_mini(conn) if req.mode == "mini" else None
+    replay = {"mini": build_mini, "squads": build_squads}.get(req.mode, lambda _: None)(conn)
     pool = [] if replay else build_pool(conn, req.mode, teams)
     code = room_code()
     while ROOMS.get(code):
@@ -62,7 +62,8 @@ async def join_room(code: str, req: Join) -> dict[str, Any]:
     if live is None:
         raise HTTPException(404, "No room with that code. Check it, or it may have ended.")
     if live.room.phase != "lobby":
-        raise HTTPException(409, "This auction has already started.")
+        raise HTTPException(409, "This season has already started." if live.room.mode == "squads"
+                            else "This auction has already started.")
     async with live.lock:
         try:
             f = live.room.claim(req.nickname, req.franchise)

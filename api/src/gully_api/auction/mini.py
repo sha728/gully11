@@ -90,3 +90,19 @@ def build_mini(conn) -> dict:
         "squads": squads,
         "players": players,
     }
+
+
+def build_squads(conn) -> dict:
+    """Squads mode: no auction. Each franchise has its full real IPL 2026 squad, the
+    retained players plus everyone it bought in Abu Dhabi at the real price, and
+    the room goes from the lobby straight to the season."""
+    mini = build_mini(conn)
+    squads = {fid: [dict(s) for s in squad] for fid, squad in mini["squads"].items()}
+    purse = dict(mini["purse"])
+    players = dict(mini["players"])
+    for _, e in mini["lots"]:
+        real = mini["real"][e["id"]]
+        squads[real["team"]].append({"id": e["id"], "price": real["price"]})
+        purse[real["team"]] -= real["price"]
+        players[e["id"]] = e
+    return {"lots": [], "real": {}, "purse": purse, "squads": squads, "players": players}

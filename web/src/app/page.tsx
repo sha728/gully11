@@ -1,8 +1,13 @@
-import { ArrowRightIcon, ArrowUpRightIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon, ArrowUpRightIcon, GavelIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
-import { Section } from "@/components/blocks";
+import { Bar, Section } from "@/components/blocks";
+import { QuickPlay } from "@/components/quick-play";
 import { SearchTrigger } from "@/components/search-palette";
-import { api, displayName, fmt, type PlayerSummary, type SearchResult, type VenueSummary } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import {
+  api, displayName, fmt, type PlayerSummary, type Ranks, type SearchResult, type VenueSummary,
+} from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 // Render on request rather than at build time, so building (CI, deploys) never needs
 // a live API. API responses are still cached for an hour in production (lib/api.ts).
@@ -23,6 +28,24 @@ const MATCHUPS = [
   { href: "/compare?a=ba607b88&b=740742ef&format=IPL", a: "Kohli", b: "Rohit", f: "IPL" },
 ];
 
+const TEAMS = ["CSK", "MI", "RCB", "KKR", "SRH", "RR", "DC", "PBKS", "GT", "LSG"];
+
+// How a room works, for the "Play with friends" band.
+const STEPS = [
+  { title: "Host", text: "Pick an auction or skip to the season. Say how many friends are coming.",
+    visual: <div className="font-mono text-[11px] text-muted-foreground">Mega · 2026 replay · <span className="text-foreground">Skip to the season</span></div> },
+  { title: "Share the code", text: "Friends open the link or type the code. No accounts, no sign-up.",
+    visual: <div className="font-mono text-2xl tracking-[0.25em] text-signal">KXRBTA</div> },
+  { title: "Pick and play", text: "Everyone takes a franchise. Bots run the rest; the host starts it.",
+    visual: (
+      <div className="space-y-1 font-mono text-[11px]">
+        <div className="flex justify-between"><span>RCB</span><span className="text-signal">you</span></div>
+        <div className="flex justify-between"><span>MI</span><span>your friend</span></div>
+        <div className="flex justify-between text-muted-foreground"><span>+ 8 more</span><span>bots</span></div>
+      </div>
+    ) },
+];
+
 export default async function Home() {
   const [iplRuns, iplWkts, testRuns, testWkts, grounds] = await Promise.all([
     api<SearchResult>("/players", { format: "IPL", sort: "runs", limit: 5 }),
@@ -31,6 +54,9 @@ export default async function Home() {
     api<SearchResult>("/players", { format: "Test", sort: "wickets", limit: 5 }),
     api<VenueSummary[]>("/venues", { limit: 6 }),
   ]);
+  // Live samples for the feature cards; a card just goes without if a call fails.
+  const bumrahRanks = await api<Ranks>("/players/462411b3/ranks", { format: "IPL" }).catch(() => null);
+  const bumrah = bumrahRanks?.metrics.filter((m) => m.key === "wins_added_bowl" || m.key === "impact_bowl") ?? null;
   const top = iplRuns.items[0];
   const ticker = [
     ...iplRuns.items.map((p) => `IPL runs · ${displayName(p)} ${fmt(p.runs)}`),
@@ -44,16 +70,24 @@ export default async function Home() {
       {/* Hero */}
       <section className="-mt-8 grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-end">
         <div>
-          <div className="label mb-4">Men&apos;s cricket · Tests since 2001 · every IPL ball</div>
-          <h1 className="font-display text-[clamp(3.5rem,11vw,8.5rem)] leading-[0.82] font-black tracking-tight uppercase">
+          <div className="label mb-4">Stats and games · men&apos;s and women&apos;s cricket · every ball since 2001</div>
+          <h1 className="font-display text-[clamp(3rem,8.5vw,7rem)] leading-[0.84] font-black tracking-tight whitespace-nowrap uppercase">
             Every ball.<br />
-            <span className="text-signal">Look it up.</span>
+            Look it up.<br />
+            <span className="text-signal">Then play it.</span>
           </h1>
           <p className="mt-6 max-w-lg text-base text-muted-foreground">
-            Careers, seasons, powerplay-to-death splits and ground records, built from
-            ten million deliveries. No opinions, just the scorebook.
+            Ten million deliveries turned into player pages, head-to-heads and ground records,
+            and into a match engine: draft an XI, run an IPL auction or take a real squad
+            through a season, alone or with friends.
           </p>
-          <div className="mt-8 max-w-xl">
+          <div className="mt-8 flex flex-wrap items-start gap-3">
+            <Button asChild size="lg" variant="outline" className="h-11 font-mono uppercase">
+              <Link href="/players"><MagnifyingGlassIcon />Explore the stats</Link>
+            </Button>
+            <QuickPlay />
+          </div>
+          <div className="mt-5 max-w-xl">
             <SearchTrigger size="lg" />
           </div>
           <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs">
@@ -98,42 +132,45 @@ export default async function Home() {
         </Link>
       </section>
 
-      {/* Ticker */}
-      <div className="-mx-4 overflow-hidden border-y bg-card py-2.5 sm:-mx-6" aria-label="Leaders">
-        <div className="ticker-track flex w-max gap-10 font-mono text-xs whitespace-nowrap">
-          {[...ticker, ...ticker].map((t, i) => (
-            <span key={i} className="flex items-center gap-10">
-              <span>{t}</span><span className="text-signal">●</span>
-            </span>
-          ))}
+      {/* What's here */}
+      <Section n={1} title="What you can do">
+        <div className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2 xl:grid-cols-4">
+          <Feature href="/players/462411b3?format=IPL" kicker="Players" title="Every career, ranked"
+            line="Seasons, phases, splits, and what each player is worth to a win.">
+            {bumrah ? (
+              <div className="space-y-2.5">
+                <div className="font-mono text-[11px] text-muted-foreground">Jasprit Bumrah · IPL · bowling</div>
+                {bumrah.map((m) => <RankLine key={m.key} label={m.label} value={m.value} pct={m.percentile} />)}
+              </div>
+            ) : null}
+          </Feature>
+          <Feature href="/xi" kicker="XI Builder" title="Draft across eras"
+            line="Spin for a team and an era, fill eleven slots, then play the Greats.">
+            <ol className="grid max-w-60 grid-cols-6 gap-1" aria-hidden>
+              {Array.from({ length: 11 }, (_, i) => (
+                <li key={i} className={cn("grid aspect-square place-items-center border font-mono text-[10px]",
+                  i < 4 ? "border-foreground/40 bg-foreground text-background" : "text-muted-foreground")}>{i + 1}</li>
+              ))}
+            </ol>
+          </Feature>
+          <Feature href="/auction" kicker="Auction" title="Outbid the room"
+            line="A mega auction, or the real 2026 auction replayed, against friends or bots.">
+            <div className="border-l-2 border-signal pl-3 font-mono text-[11px]">
+              <div className="text-muted-foreground">Abu Dhabi, Dec 2025 · top buy</div>
+              <div className="mt-1 text-sm text-foreground">Cameron Green</div>
+              <div><span className="text-signal">SOLD</span> · KKR · ₹25.2 cr</div>
+            </div>
+          </Feature>
+          <Feature href="/auction?mode=squads" kicker="Season" title="Skip to the season"
+            line="Take a real IPL 2026 squad, pick your XI, play 14 matches and the playoffs.">
+            <div className="flex flex-wrap gap-1" aria-hidden>
+              {TEAMS.map((t) => (
+                <span key={t} className="w-10 bg-foreground py-0.5 text-center font-mono text-[9px] font-bold text-background">{t}</span>
+              ))}
+            </div>
+          </Feature>
         </div>
-      </div>
-
-      {/* Leaderboards */}
-      <div className="grid grid-cols-1 gap-12 md:grid-cols-2 xl:grid-cols-4">
-        <Leaders n={1} title="IPL wickets" rows={iplWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="IPL" more="/players?format=IPL" />
-        <Leaders n={2} title="Test runs" rows={testRuns.items} value={(p) => fmt(p.runs)} unit="runs" format="Test" more="/players?format=Test" />
-        <Leaders n={3} title="Test wickets" rows={testWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="Test" more="/players?format=Test" />
-        <Section n={4} title="Busiest grounds">
-          <ol className="divide-y border-y">
-            {grounds.slice(0, 5).map((v, i) => (
-              <li key={v.id}>
-                <Link href={`/venues/${v.id}`} className="group flex items-baseline gap-3 py-2.5">
-                  <span className="w-5 font-display text-xl font-bold text-muted-foreground tnum">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium group-hover:text-signal">{v.name}</span>
-                    <span className="label normal-case tracking-normal">{v.city}</span>
-                  </span>
-                  <span className="font-mono text-sm tnum">{fmt(v.matches)}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <Link href="/venues" className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">
-            All grounds <ArrowRightIcon className="size-3" />
-          </Link>
-        </Section>
-      </div>
+      </Section>
 
       {/* Head-to-head band */}
       <section className="relative -mx-4 overflow-hidden bg-signal px-4 py-10 text-signal-foreground sm:-mx-6 sm:px-6">
@@ -159,6 +196,71 @@ export default async function Home() {
           </div>
         </div>
       </section>
+      {/* With friends */}
+      <section className="grid grid-cols-1 gap-10 border-y py-10 lg:grid-cols-[1fr_1.6fr] lg:items-center">
+        <div>
+          <div className="label mb-2"><span className="text-signal">02</span> · Play with friends</div>
+          <h2 className="font-display text-5xl leading-[0.9] font-black uppercase sm:text-6xl">One code.<br />Ten franchises.</h2>
+          <p className="mt-4 max-w-sm text-sm text-muted-foreground">
+            Auctions and seasons are rooms. Share the code and everyone runs their own team; whatever&apos;s
+            left goes to bots that bid and pick by need. Every match is played ball by ball.
+          </p>
+          <div className="mt-6 flex flex-wrap items-start gap-3">
+            <Button asChild size="lg" className="h-11 font-mono uppercase">
+              <Link href="/auction"><GavelIcon weight="fill" />Host a room</Link>
+            </Button>
+            <QuickPlay label="Skip to the season" variant="outline" />
+          </div>
+        </div>
+        <ol className="grid grid-cols-1 gap-px bg-border sm:grid-cols-3">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="bg-card p-5">
+              <div className="font-display text-4xl font-black text-muted-foreground tnum">{i + 1}</div>
+              <div className="mt-3 font-display text-xl font-bold uppercase">{step.title}</div>
+              <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
+              <div className="mt-4">{step.visual}</div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Ticker */}
+      <div className="-mx-4 overflow-hidden border-y bg-card py-2.5 sm:-mx-6" aria-label="Leaders">
+        <div className="ticker-track flex w-max gap-10 font-mono text-xs whitespace-nowrap">
+          {[...ticker, ...ticker].map((t, i) => (
+            <span key={i} className="flex items-center gap-10">
+              <span>{t}</span><span className="text-signal">●</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Leaderboards */}
+      <div className="grid grid-cols-1 gap-12 md:grid-cols-2 xl:grid-cols-4">
+        <Leaders n={3} title="IPL wickets" rows={iplWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="IPL" more="/players?format=IPL" />
+        <Leaders n={4} title="Test runs" rows={testRuns.items} value={(p) => fmt(p.runs)} unit="runs" format="Test" more="/players?format=Test" />
+        <Leaders n={5} title="Test wickets" rows={testWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="Test" more="/players?format=Test" />
+        <Section n={6} title="Busiest grounds">
+          <ol className="divide-y border-y">
+            {grounds.slice(0, 5).map((v, i) => (
+              <li key={v.id}>
+                <Link href={`/venues/${v.id}`} className="group flex items-baseline gap-3 py-2.5">
+                  <span className="w-5 font-display text-xl font-bold text-muted-foreground tnum">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium group-hover:text-signal">{v.name}</span>
+                    <span className="label normal-case tracking-normal">{v.city}</span>
+                  </span>
+                  <span className="font-mono text-sm tnum">{fmt(v.matches)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <Link href="/venues" className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">
+            All grounds <ArrowRightIcon className="size-3" />
+          </Link>
+        </Section>
+      </div>
+
     </div>
   );
 }
@@ -187,5 +289,37 @@ function Leaders({ n, title, rows, value, unit, format, more }: {
         Everyone <ArrowRightIcon className="size-3" />
       </Link>
     </Section>
+  );
+}
+
+/** One of the five ways in: a live sample of the feature, then what it is. */
+function Feature({ href, kicker, title, line, children }: {
+  href: string; kicker: string; title: string; line: string; children: React.ReactNode;
+}) {
+  return (
+    <Link href={href} className="group flex flex-col justify-between gap-6 bg-card p-5 transition-colors hover:bg-accent">
+      <div className="min-h-24">{children}</div>
+      <div>
+        <div className="label">{kicker}</div>
+        <div className="mt-1 flex items-center justify-between gap-2 font-display text-2xl leading-none font-bold uppercase">
+          {title}<ArrowRightIcon className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{line}</p>
+      </div>
+    </Link>
+  );
+}
+
+function RankLine({ label, value, pct }: { label: string; value: number | null; pct: number | null }) {
+  const top = pct == null ? null : Math.max(1, Math.round(100 - pct));
+  return (
+    <div>
+      <div className="mb-1 flex justify-between font-mono text-[11px] tnum">
+        <span>{label}</span>
+        <span>{value == null ? "–" : `${value > 0 ? "+" : ""}${fmt(value, 2)}`}
+          {top != null && <span className="ml-2 text-signal">top {top}%</span>}</span>
+      </div>
+      <Bar value={pct ?? 0} />
+    </div>
   );
 }

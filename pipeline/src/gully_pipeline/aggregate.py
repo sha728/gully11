@@ -31,14 +31,27 @@ TEST_PHASE = ("CASE WHEN {table}.phase IS NULL AND {table}.match_type = 'Test' T
               "CASE WHEN {table}.over < 15 THEN 'PP' WHEN {table}.over < 80 THEN 'middle' "
               "ELSE 'death' END ELSE {table}.phase END")
 
+# Women's cricket has formats of its own, so no table ever mixes men's and women's
+# numbers: W-ODI, W-T20I, WPL and W-T20 (all women's T20). Women's Tests are too few
+# in the ball-by-ball data to show. Matches without a gender count as men's.
+WOMENS_FORMATS = ("W-ODI", "W-T20I", "WPL", "W-T20")
+INTL_FORMATS = ("Test", "ODI", "T20I", "W-ODI", "W-T20I")
+
 FORMATS_SQL = f"""
+CREATE OR REPLACE TEMP VIEW mm AS SELECT * FROM m WHERE coalesce(gender, 'male') = 'male';
+CREATE OR REPLACE TEMP VIEW mw AS SELECT * FROM m WHERE gender = 'female';
 CREATE OR REPLACE TABLE match_formats AS
-    SELECT match_id, season, 'Test' AS format FROM m WHERE match_type = 'Test'
-    UNION ALL SELECT match_id, season, 'ODI'  FROM m WHERE match_type = 'ODI'
-    UNION ALL SELECT match_id, season, 'T20I' FROM m
+    SELECT match_id, season, 'Test' AS format FROM mm WHERE match_type = 'Test'
+    UNION ALL SELECT match_id, season, 'ODI'  FROM mm WHERE match_type = 'ODI'
+    UNION ALL SELECT match_id, season, 'T20I' FROM mm
         WHERE match_type = 'T20' AND team_type = 'international'
-    UNION ALL SELECT match_id, season, 'IPL'  FROM m WHERE event_name = 'Indian Premier League'
-    UNION ALL SELECT match_id, season, 'T20'  FROM m WHERE match_type IN ('T20', 'IT20');
+    UNION ALL SELECT match_id, season, 'IPL'  FROM mm WHERE event_name = 'Indian Premier League'
+    UNION ALL SELECT match_id, season, 'T20'  FROM mm WHERE match_type IN ('T20', 'IT20')
+    UNION ALL SELECT match_id, season, 'W-ODI'  FROM mw WHERE match_type = 'ODI'
+    UNION ALL SELECT match_id, season, 'W-T20I' FROM mw
+        WHERE match_type IN ('T20', 'IT20') AND team_type = 'international'
+    UNION ALL SELECT match_id, season, 'WPL'    FROM mw WHERE event_name = 'Women''s Premier League'
+    UNION ALL SELECT match_id, season, 'W-T20'  FROM mw WHERE match_type IN ('T20', 'IT20');
 
 CREATE OR REPLACE TEMP VIEW fd AS
     SELECT f.format, d.* EXCLUDE (phase), {TEST_PHASE.format(table='d')} AS phase
@@ -290,7 +303,9 @@ K_LEAGUE_CTX = 2000      # balls of prior pulling a competition's factor toward 
 
 
 def _fam(col: str) -> str:
-    return f"CASE {col} WHEN 'ODI' THEN 'ODI' WHEN 'Test' THEN 'Test' ELSE 'T20' END"
+    # Women's formats get a family of their own, so they never take men's league factors.
+    return (f"CASE WHEN {col} LIKE 'W-%' OR {col} = 'WPL' THEN 'W' "
+            f"WHEN {col} = 'ODI' THEN 'ODI' WHEN {col} = 'Test' THEN 'Test' ELSE 'T20' END")
 
 
 def league_strength(con) -> dict:
@@ -600,7 +615,9 @@ share AS (
            sum(coalesce(pf.n, 0)) / nullif(sum(coalesce(tf.n, 0)), 0) AS bat_share,
            sum(coalesce(pb.n, 0)) / nullif(sum(coalesce(tb.n, 0)), 0) AS bowl_share,
            min(year(m.start_date)) AS era_start,
-           max(year(m.start_date)) AS era_end
+           max(year(m.start_date)) AS era_end,
+           -- The side they played most: a few register ids are shared across a man and a woman.
+           CASE WHEN count(*) FILTER (WHERE m.gender = 'female') > count(*) / 2 THEN 'female' ELSE 'male' END AS gender
     FROM mp
     JOIN m USING (match_id)
     LEFT JOIN team_faced tf ON tf.match_id = mp.match_id AND tf.team = mp.team
@@ -625,14 +642,14 @@ stumps AS (
 intl AS (
     SELECT mp.player_id AS pid, mode(mp.team) AS country, count(*) AS intl_matches
     FROM mp JOIN match_formats f USING (match_id)
-    WHERE f.format IN ('Test', 'ODI', 'T20I') AND mp.player_id IS NOT NULL
+    WHERE f.format IN {INTL_FORMATS} AND mp.player_id IS NOT NULL
       AND mp.team NOT LIKE '% XI'   -- composite sides (ICC World XI, Asia XI, ...)
     GROUP BY 1
 ),
 capped AS (
     SELECT DISTINCT mp.player_id AS pid
     FROM mp JOIN match_formats f USING (match_id)
-    WHERE f.format IN ('Test', 'ODI', 'T20I')
+    WHERE f.format IN {INTL_FORMATS}
 ),
 -- India's domestic T20 is for Indian players only: the last word on nationality
 -- for uncapped players Wikidata has no country for.
@@ -675,6 +692,7 @@ SELECT s.pid AS id,
        s.era_start::INTEGER AS era_start,
        s.era_end::INTEGER AS era_end,
        s.matches::INTEGER AS matches,
+       s.gender,
        round(s.bat_share, 4) AS bat_share,
        round(s.bowl_share, 4) AS bowl_share,
        'cricsheet' AS source

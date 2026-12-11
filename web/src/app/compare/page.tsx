@@ -4,17 +4,18 @@ import { Bar, Nothing, PageHeader, Section } from "@/components/blocks";
 import { CompareRadar } from "@/components/charts";
 import { ComparePicker } from "@/components/compare-picker";
 import { MeetingCard } from "@/components/head-to-head";
+import { siteGender } from "@/lib/gender";
 import { parText, SPLIT_LABEL } from "@/components/matchups";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, NotFound, overs,
+  api, defaultFormat, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, NotFound, overs,
   type Comparison, type Format, type HeadToHead, type Matchup, type PlayerProfile,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Head to head" };
 
-type SP = Promise<{ a?: string; b?: string; format?: string; from?: string; to?: string }>;
+type SP = Promise<{ g?: string; a?: string; b?: string; format?: string; from?: string; to?: string }>;
 type CP = Comparison["players"][number];
 
 async function who(id?: string): Promise<{ id: string; name: string } | null> {
@@ -30,7 +31,9 @@ async function who(id?: string): Promise<{ id: string; name: string } | null> {
 
 export default async function ComparePage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const format: Format = FORMATS.includes(sp.format as Format) ? (sp.format as Format) : "IPL";
+  // A format in the link wins; otherwise the Men / Women switch picks the default.
+  const format: Format = FORMATS.includes(sp.format as Format)
+    ? (sp.format as Format) : defaultFormat(await siteGender(sp.g));
   const from = /^\d{4}$/.test(sp.from ?? "") ? Number(sp.from) : undefined;
   const to = /^\d{4}$/.test(sp.to ?? "") ? Number(sp.to) : undefined;
 
@@ -150,13 +153,14 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
           <p className="mt-2 font-mono text-[11px] text-muted-foreground">
             Runs off the bat. Outs are wickets credited to the bowler, so run outs don&apos;t count.
             {cmp.format === "T20" ? " All T20 cricket: IPL, T20Is and the other leagues together." : ""}
+            {cmp.format === "W-T20" ? " All women's T20 cricket: WPL, T20Is and the other leagues together." : ""}
           </p>
         </Section>
       )}
 
       <MatchupCompare cmp={cmp} sides={sides} A={A} B={B} />
 
-      <Section n={5} title="Totals">
+      <Section n={3 + (h2h ? 1 : 0) + (FAMILY[cmp.format] ? 1 : 0)} title="Totals">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -193,6 +197,7 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
 /** Career against pace and spin (batting) and each hand (bowling), side by side. */
 function MatchupCompare({ cmp, sides, A, B }: { cmp: Comparison; sides: Set<Side>; A: CP; B: CP }) {
   const fam = FAMILY[cmp.format];
+  if (!fam) return null;  // no matchup data for women's cricket yet
   const pick = (p: CP, role: Side, split: string) => p.matchups?.find((m) => m.role === role && m.split === split);
   const rows: { label: string; role: Side; split: string; get: (m: Matchup) => number | null; digits: number; higher: boolean }[] = [];
   if (sides.has("bat")) {

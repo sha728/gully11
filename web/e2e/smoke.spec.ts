@@ -30,3 +30,17 @@ test("search a player and open their page", async ({ page }) => {
   await page.waitForURL(/\/players\/[\w-]+/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Kohli");
 });
+
+test("the Men / Women switch flips the players list and stays on", async ({ page, isMobile }) => {
+  await page.goto("/players");
+  await expect(page.getByText(/men's players/i).first()).toBeVisible();
+  // On a phone the switch lives in the menu.
+  if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("radio", { name: "Women" }).last().click();
+  await page.waitForURL(/g=w/);
+  await expect(page.getByText(/women's players/i).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ellyse Perry" })).toBeVisible();
+  // The choice is remembered on the next visit, without ?g= in the link.
+  await page.goto("/players");
+  await expect(page.getByText(/women's players/i).first()).toBeVisible();
+});

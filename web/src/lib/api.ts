@@ -4,15 +4,29 @@
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
 
-export const FORMATS = ["Test", "ODI", "T20I", "IPL", "T20"] as const;
+export const MEN_FORMATS = ["Test", "ODI", "T20I", "IPL", "T20"] as const;
+/** Women's cricket has formats of its own, so men's and women's numbers never mix. */
+export const WOMEN_FORMATS = ["W-ODI", "W-T20I", "WPL", "W-T20"] as const;
+export const FORMATS = [...MEN_FORMATS, ...WOMEN_FORMATS] as const;
 export type Format = (typeof FORMATS)[number];
 
+export type Gender = "male" | "female";
+export const formatsFor = (g: Gender): readonly Format[] => (g === "female" ? WOMEN_FORMATS : MEN_FORMATS);
+export const genderOf = (f: Format): Gender => ((WOMEN_FORMATS as readonly string[]).includes(f) ? "female" : "male");
+/** The format a page opens on when none is asked for. */
+export const defaultFormat = (g: Gender): Format => (g === "female" ? "WPL" : "IPL");
+
+// Women's formats read the same as the men's: the Men / Women switch says which.
 export const FORMAT_LABEL: Record<Format, string> = {
   Test: "Test",
   ODI: "ODI",
   T20I: "T20I",
   IPL: "IPL",
   T20: "All T20",
+  "W-ODI": "ODI",
+  "W-T20I": "T20I",
+  WPL: "WPL",
+  "W-T20": "All T20",
 };
 
 export type Role = "BAT" | "BOWL" | "AR" | "WK";
@@ -34,6 +48,7 @@ export interface PlayerSummary {
   era_start: number | null;
   era_end: number | null;
   matches: number;
+  gender?: Gender;
   format_matches: number | null;
   runs: number | null;
   bat_avg: number | null;
@@ -136,7 +151,8 @@ export interface PlayerProfile {
 
 /** Test, ODI, or all T20 cricket together (T20Is, the IPL and the leagues). */
 export type Family = "Test" | "ODI" | "T20";
-export const FAMILY: Record<Format, Family> = { Test: "Test", ODI: "ODI", T20I: "T20", IPL: "T20", T20: "T20" };
+/** Matchup families (men's cricket only: women's formats have none). */
+export const FAMILY: Partial<Record<Format, Family>> = { Test: "Test", ODI: "ODI", T20I: "T20", IPL: "T20", T20: "T20" };
 
 /** A player against one kind of opponent: a batter against pace or spin, a bowler
  * against left- or right-handed batters. "vs par" compares with what an average
@@ -261,7 +277,7 @@ export function span(a: number | null, b: number | null): string {
 
 /** The format a player is best known for: most matches, skipping the all-T20 total. */
 export function mainFormat(formats: { format: Format; matches: number }[]): Format | undefined {
-  const own = formats.filter((f) => f.format !== "T20");
+  const own = formats.filter((f) => f.format !== "T20" && f.format !== "W-T20");
   const pool = own.length ? own : formats;
   return pool.sort((a, b) => b.matches - a.matches)[0]?.format;
 }

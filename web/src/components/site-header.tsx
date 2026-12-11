@@ -3,7 +3,8 @@
 import { ListIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { GenderSwitch } from "@/components/gender-switch";
 import { SearchTrigger } from "@/components/search-palette";
 import { SoundToggle } from "@/components/sound-effects";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -57,6 +58,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1">
+          <Suspense><GenderSwitch className="mr-1 hidden sm:flex" /></Suspense>
           <SearchTrigger className="hidden w-64 sm:flex" />
           <SoundToggle />
           <ThemeToggle />
@@ -68,6 +70,7 @@ export function SiteHeader() {
               <SheetHeader><SheetTitle className="sr-only">Menu</SheetTitle><Wordmark /></SheetHeader>
               <div className="grid gap-1 px-4">
                 <SearchTrigger className="mb-3" />
+                <Suspense><GenderSwitch className="mb-3 w-fit" onPick={() => setOpen(false)} /></Suspense>
                 {NAV.map((n) => (
                   <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
                     className={cn("border-l-2 px-3 py-2 font-mono text-sm uppercase",

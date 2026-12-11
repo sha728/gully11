@@ -10,7 +10,11 @@ from .db import get_conn
 
 router = APIRouter(prefix="/players", tags=["players"])
 
-Format = Literal["Test", "ODI", "T20I", "IPL", "T20"]
+# Women's cricket has formats of its own (W-ODI, W-T20I, WPL, W-T20: all women's T20).
+Format = Literal["Test", "ODI", "T20I", "IPL", "T20", "W-ODI", "W-T20I", "WPL", "W-T20"]
+FORMAT_ORDER = "ARRAY['Test','ODI','T20I','IPL','T20','W-ODI','W-T20I','WPL','W-T20']"
+Gender = Literal["male", "female"]
+WOMENS_FORMATS = ("W-ODI", "W-T20I", "WPL", "W-T20")
 Role = Literal["BAT", "BOWL", "AR", "WK"]
 
 
@@ -25,6 +29,7 @@ class PlayerSummary(BaseModel):
     era_start: int | None
     era_end: int | None
     matches: int
+    gender: Gender = "male"
     # Headline numbers for the requested format (null when no format filter).
     format_matches: int | None = None
     runs: int | None = None
@@ -57,6 +62,7 @@ class Player(BaseModel):
     era_start: int | None
     era_end: int | None
     matches: int
+    gender: Gender = "male"
     source: str
 
 
@@ -79,6 +85,7 @@ def search_players(
     country: str | None = None,
     role: Role | None = None,
     format: Format | None = None,
+    gender: Gender | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     sort: Literal["matches", "runs", "wickets"] = "matches",
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -107,6 +114,9 @@ def search_players(
     if role:
         where.append("p.role = %(role)s")
         params["role"] = role
+    if gender:
+        where.append("p.gender = %(gender)s")
+        params["gender"] = gender
 
     if format:
         join = "JOIN player_format_stats s ON s.player_id = p.id AND s.format = %(format)s"
@@ -121,7 +131,7 @@ def search_players(
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
     sql = f"""
         SELECT p.id, p.name, p.full_name, p.unique_name, p.country, p.role, p.capped,
-               p.era_start, p.era_end, p.matches, {stat_cols},
+               p.era_start, p.era_end, p.matches, p.gender, {stat_cols},
                count(*) OVER () AS total
         FROM players p {join}
         {where_sql}
@@ -145,7 +155,7 @@ def get_player(
     """
     player = conn.execute(
         "SELECT id, name, full_name, wikipedia_title, unique_name, cricinfo_id, country, role, batting_hand, "
-        "bowling_style, bowling_arm, bowling_type, is_overseas_for_ipl, capped, era_start, era_end, matches, source "
+        "bowling_style, bowling_arm, bowling_type, is_overseas_for_ipl, capped, era_start, era_end, matches, gender, source "
         "FROM players WHERE id = %s",
         (player_id,),
     ).fetchone()
@@ -157,7 +167,7 @@ def get_player(
 
     formats = conn.execute(
         "SELECT * FROM player_format_stats WHERE player_id = %(id)s "
-        "ORDER BY array_position(ARRAY['Test','ODI','T20I','IPL','T20'], format)",
+        f"ORDER BY array_position({FORMAT_ORDER}, format)",
         params,
     ).fetchall()
     seasons = conn.execute(

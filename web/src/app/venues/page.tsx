@@ -4,13 +4,16 @@ import { Nothing, PageHeader } from "@/components/blocks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, fmt, type VenueSummary } from "@/lib/api";
+import { siteGender } from "@/lib/gender";
 
 export const metadata: Metadata = { title: "Grounds" };
 
-export default async function VenuesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q: raw } = await searchParams;
+export default async function VenuesPage({ searchParams }: { searchParams: Promise<{ q?: string; g?: string }> }) {
+  const { q: raw, g } = await searchParams;
   const q = raw && raw.trim().length >= 2 ? raw.trim() : undefined;
-  const venues = await api<VenueSummary[]>("/venues", { q, limit: 60 });
+  const gender = await siteGender(g);
+  // Grounds that have hosted this side's cricket; the counts are every match there.
+  const venues = await api<VenueSummary[]>("/venues", { q, gender, limit: 60 });
   const max = Math.max(1, ...venues.map((v) => v.matches));
 
   return (
@@ -21,6 +24,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
         sub="Scoring levels, chasing records and who has made each ground their own."
       />
       <form action="/venues" className="mb-8 flex max-w-md gap-2">
+        {gender === "female" && <input type="hidden" name="g" value="w" />}
         <Input name="q" defaultValue={q} placeholder="Ground or city" className="h-10" />
         <Button type="submit" className="h-10 px-5">Search</Button>
       </form>

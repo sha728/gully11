@@ -10,29 +10,32 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, fmt, FORMAT_LABEL, FORMATS, ROLE_LABEL, type Format, type Role, type SearchResult,
+  api, displayName, fmt, FORMAT_LABEL, formatsFor, ROLE_LABEL, type Format, type Role, type SearchResult,
 } from "@/lib/api";
+import { siteGender } from "@/lib/gender";
 
 export const metadata: Metadata = { title: "Players" };
 
-type SP = Promise<{ q?: string; format?: string; role?: string; country?: string; sort?: string; page?: string }>;
+type SP = Promise<{ g?: string; q?: string; format?: string; role?: string; country?: string; sort?: string; page?: string }>;
 const PAGE = 25;
 const SORTS = { matches: "Matches", runs: "Runs", wickets: "Wickets" } as const;
 
 export default async function PlayersPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const format = FORMATS.includes(sp.format as Format) ? (sp.format as Format) : undefined;
+  const gender = await siteGender(sp.g);
+  const formats = formatsFor(gender);
+  const format = formats.includes(sp.format as Format) ? (sp.format as Format) : undefined;
   const role = ["BAT", "BOWL", "AR", "WK"].includes(sp.role ?? "") ? (sp.role as Role) : undefined;
   const sort = format && sp.sort && sp.sort in SORTS ? (sp.sort as keyof typeof SORTS) : "matches";
   const page = Math.max(1, Number(sp.page) || 1);
   const q = sp.q && sp.q.trim().length >= 2 ? sp.q.trim() : undefined;
   const res = await api<SearchResult>("/players", {
-    q, format, role, country: sp.country, sort, limit: PAGE, offset: (page - 1) * PAGE,
+    q, format, role, country: sp.country, sort, gender, limit: PAGE, offset: (page - 1) * PAGE,
   });
   const pages = Math.ceil(res.total / PAGE);
   const link = (p: number) => {
     const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q, format, role, country: sp.country, sort: sort === "matches" ? undefined : sort })) {
+    for (const [k, v] of Object.entries({ g: gender === "female" ? "w" : undefined, q, format, role, country: sp.country, sort: sort === "matches" ? undefined : sort })) {
       if (v) u.set(k, v);
     }
     u.set("page", String(p));
@@ -42,13 +45,14 @@ export default async function PlayersPage({ searchParams }: { searchParams: SP }
   return (
     <div>
       <PageHeader
-        kicker={`${fmt(res.total)} players${format ? ` · ${FORMAT_LABEL[format]}` : ""}`}
+        kicker={`${fmt(res.total)} ${gender === "female" ? "women's" : "men's"} players${format ? ` · ${FORMAT_LABEL[format]}` : ""}`}
         title={q ? <>“{q}”</> : "Players"}
         sub={format ? `Ranked by ${SORTS[sort].toLowerCase()} in ${FORMAT_LABEL[format]}.` : "Everyone with a ball bowled or faced in the records, most matches first."}
       />
 
       {/* Plain GET form: no JavaScript needed, every filter lives in the URL. */}
-      <form action="/players" className="mb-6 grid grid-cols-1 gap-3 border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
+      <form key={gender} action="/players" className="mb-6 grid grid-cols-1 gap-3 border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
+        {gender === "female" && <input type="hidden" name="g" value="w" />}
         <label className="grid gap-1.5">
           <span className="label">Name</span>
           <Input name="q" defaultValue={q} placeholder="Any" className="h-10" />
@@ -59,7 +63,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: SP }
             <SelectTrigger className="h-10 w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any format</SelectItem>
-              {FORMATS.map((f) => <SelectItem key={f} value={f}>{FORMAT_LABEL[f]}</SelectItem>)}
+              {formats.map((f) => <SelectItem key={f} value={f}>{FORMAT_LABEL[f]}</SelectItem>)}
             </SelectContent>
           </Select>
         </label>

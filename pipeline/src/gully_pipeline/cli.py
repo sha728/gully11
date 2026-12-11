@@ -22,7 +22,7 @@ def main(argv: list[str] | None = None) -> None:
 
     s = sub.add_parser("parse", help="Parse a downloaded archive into Parquet")
     s.add_argument("--dataset", choices=DATASETS, default="all")
-    s.add_argument("--gender", default="male", help="male / female / any")
+    s.add_argument("--gender", default="any", help="male / female / any (women's cricket has its own formats)")
 
     b = sub.add_parser("build", help="Build player tables in DuckDB from parsed Parquet")
     b.add_argument("--dataset", choices=DATASETS, default="all")

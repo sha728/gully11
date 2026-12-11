@@ -27,6 +27,7 @@ CREATE TABLE players (
     era_start           integer,
     era_end             integer,
     matches             integer NOT NULL,
+    gender              text NOT NULL DEFAULT 'male' CHECK (gender IN ('male', 'female')),
     bat_share           double precision,
     bowl_share          double precision,
     source              text NOT NULL

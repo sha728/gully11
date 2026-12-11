@@ -121,8 +121,9 @@ def _dismissal_mix(con) -> dict:
 def build_simwickets(parquet_dir: Path, db_path: Path, out: Path = OUT_PATH) -> dict:
     pq = parquet_dir.as_posix()
     with duckdb.connect(str(db_path), read_only=True) as con:
+        # Men's cricket only, like the simulator.
         con.execute(f"CREATE TEMP VIEW d AS SELECT * FROM read_parquet('{pq}/deliveries.parquet') "
-                    "WHERE NOT is_super_over")
+                    "WHERE NOT is_super_over AND coalesce(gender, 'male') = 'male'")
         result = {"set": _set_curves(con), "dismissals": _dismissal_mix(con)}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1))

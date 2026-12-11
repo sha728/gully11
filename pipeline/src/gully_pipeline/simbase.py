@@ -256,9 +256,11 @@ def build_simbase(parquet_dir: Path, db_path: Path, out: Path = OUT_PATH) -> dic
     }}
     with duckdb.connect(str(db_path), read_only=True) as con:
         con.execute(f"""
+            -- The simulator plays men's cricket: women's matches don't set its base rates.
             CREATE TEMP VIEW d AS SELECT * FROM read_parquet('{pq}/deliveries.parquet')
-                                  WHERE NOT is_super_over;
-            CREATE TEMP VIEW m AS SELECT * FROM read_parquet('{pq}/matches.parquet');
+                                  WHERE NOT is_super_over AND coalesce(gender, 'male') = 'male';
+            CREATE TEMP VIEW m AS SELECT * FROM read_parquet('{pq}/matches.parquet')
+                                  WHERE coalesce(gender, 'male') = 'male';
         """)
         for name, (fmt, y0, y1, overs) in ENVS.items():
             _env_view(con, fmt, y0, y1)

@@ -191,3 +191,27 @@ def test_batter_v_bowler(tmp_path, monkeypatch):
 def test_batter_v_bowler_drops_tiny_samples(db):
     # Below an over's worth of balls between them, a pair isn't kept.
     assert db.execute("select count(*) from player_h2h").fetchone()[0] == 0
+
+
+def test_womens_matches_get_womens_formats(tmp_path):
+    women = {**MATCH, "info": {**MATCH["info"], "gender": "female",
+                               "event": {"name": "Women's Premier League"}}}
+    intl = {**MATCH, "info": {**MATCH["info"], "gender": "female", "team_type": "international",
+                              "event": {"name": "ICC Women's T20 World Cup"}}}
+    pq_dir = tmp_path / "pq"
+    write_parquet([("1", MATCH), ("2", women), ("3", intl)], pq_dir, gender=None)
+    people = tmp_path / "people.csv"
+    people.write_text("identifier,name,unique_name,key_cricinfo\n"
+                      "id_a,A Batter,A Batter,101\nid_b,B Runner,B Runner,102\nid_c,C Bowler,C Bowler,103\n")
+    db_path = tmp_path / "t.duckdb"
+    build(pq_dir, people, db_path)
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        fmts = dict(con.execute("select match_id, list(format order by format) from match_formats group by 1").fetchall())
+        assert fmts["1"] == ["IPL", "T20"]                 # men's, as before
+        assert fmts["2"] == ["W-T20", "WPL"]               # a WPL match: never IPL or T20
+        assert fmts["3"] == ["W-T20", "W-T20I"]
+        # Men's numbers are unchanged by women's matches in the data.
+        a = row(con, "select * from player_format_stats where player_id='id_a' and format='IPL'")
+        assert (a["matches"], a["runs"], a["balls_faced"]) == (1, 4, 2)
+        w = row(con, "select * from player_format_stats where player_id='id_a' and format='WPL'")
+        assert (w["matches"], w["runs"]) == (1, 4)

@@ -854,6 +854,31 @@ WHERE mp.player_id IS NOT NULL
 GROUP BY ALL ORDER BY player_id, format, season;
 """
 
+# Batter v bowler: every pair that met for at least an over's worth of balls, per
+# format ('T20' is all T20 cricket, so IPL and T20I pairs appear there too). Runs are
+# off the bat; outs are dismissals credited to the bowler (run outs don't count).
+H2H_MIN_BALLS = 6
+
+def h2h_sql(min_balls: int) -> str:
+    return f"""
+CREATE OR REPLACE TABLE player_h2h AS
+SELECT d.batter_id, d.bowler_id, f.format,
+       count(DISTINCT d.match_id)::INTEGER AS matches,
+       count(*) FILTER (WHERE d.wides = 0)::INTEGER AS balls,
+       sum(d.runs_batter)::INTEGER AS runs,
+       count(*) FILTER (WHERE d.is_wicket AND d.bowler_credited AND d.player_out_id = d.batter_id)::INTEGER AS outs,
+       count(*) FILTER (WHERE d.wides = 0 AND d.runs_batter = 0)::INTEGER AS dots,
+       count(*) FILTER (WHERE d.is_four)::INTEGER AS fours,
+       count(*) FILTER (WHERE d.is_six)::INTEGER AS sixes,
+       min(year(m.start_date))::INTEGER AS first_year,
+       max(year(m.start_date))::INTEGER AS last_year
+FROM d JOIN match_formats f USING (match_id) JOIN m USING (match_id)
+WHERE d.batter_id IS NOT NULL AND d.bowler_id IS NOT NULL
+GROUP BY ALL
+HAVING count(*) FILTER (WHERE d.wides = 0) >= {min_balls}
+ORDER BY d.batter_id, d.bowler_id, f.format;
+"""
+
 OPENING_SQL = """
 -- Innings a player batted in, per format, and how many he opened (on strike or at
 -- the other end for the first ball). Cricsheet has no batting positions, but this
@@ -935,7 +960,9 @@ def build(parquet_dir: Path, people_csv: Path, db_path: Path) -> dict[str, int]:
         con.execute(legends_sql(Path(__file__).resolve().parents[2] / "reference" / "legends.csv"))
         con.execute(PLAYER_TEAMS_SQL)
         con.execute(OPENING_SQL)
+        con.execute(h2h_sql(H2H_MIN_BALLS))
         tables = ["players", "player_format_stats", "player_season_stats", "player_phase_stats",
                   "player_phase_form", "player_matchups", "league_strength", "venues", "venue_format_stats",
-                  "player_dismissals", "player_wicket_kinds", "player_venue_stats", "legends", "player_teams", "player_opening"]
+                  "player_dismissals", "player_wicket_kinds", "player_venue_stats", "legends", "player_teams", "player_opening",
+                  "player_h2h"]
         return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in tables}

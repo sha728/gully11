@@ -82,3 +82,34 @@ def test_venue_search_is_strict(client):
     assert not any("Shahid" in n for n in names)          # no loose fuzzy noise
     assert client.get("/api/v1/venues", params={"q": "wankhede"}).json()[0]["id"] == "wankhede-stadium"
     assert client.get("/api/v1/venues", params={"q": "chinaswamy"}).json()[0]["id"] == "m-chinnaswamy-stadium"
+
+
+def test_batter_v_bowler_both_ways(client):
+    kohli, starc = pid(client, "kohli"), pid(client, "mitchell starc", "Test")
+    r = client.get("/api/v1/h2h", params={"a": kohli, "b": starc, "format": "ODI"})
+    assert r.status_code == 200
+    h = r.json()
+    m = h["a_bats"]                                   # Kohli batting against Starc
+    assert m and m["batter_id"] == kohli and m["bowler_id"] == starc
+    assert m["balls"] >= 6 and m["runs"] >= 0 and m["matches"] >= 1
+    assert m["strike_rate"] == round(100 * m["runs"] / m["balls"], 1)
+    assert h["b_bats"] is None or h["b_bats"]["batter_id"] == starc
+    # Every T20I or IPL meeting is also in all T20 cricket.
+    t20i = client.get("/api/v1/h2h", params={"a": kohli, "b": starc, "format": "T20I"}).json()["a_bats"]
+    t20 = client.get("/api/v1/h2h", params={"a": kohli, "b": starc, "format": "T20"}).json()["a_bats"]
+    if t20i:
+        assert t20 and t20["balls"] >= t20i["balls"]
+    assert client.get("/api/v1/h2h", params={"a": "nobody", "b": starc, "format": "ODI"}).status_code == 404
+
+
+def test_rivals_lists(client):
+    kohli = pid(client, "kohli")
+    r = client.get(f"/api/v1/players/{kohli}/rivals", params={"format": "IPL"}).json()
+    assert r["nemeses"] and all(m["batter_id"] == kohli and m["outs"] > 0 and m["balls"] >= 24 for m in r["nemeses"])
+    outs = [m["outs"] for m in r["nemeses"]]
+    assert outs == sorted(outs, reverse=True)
+    runs = [m["runs"] for m in r["feasted_on"]]
+    assert runs == sorted(runs, reverse=True)
+    bumrah = pid(client, "bumrah")
+    b = client.get(f"/api/v1/players/{bumrah}/rivals", params={"format": "IPL"}).json()
+    assert b["bunnies"] and all(m["bowler_id"] == bumrah for m in b["bunnies"])

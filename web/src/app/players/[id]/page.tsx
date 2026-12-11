@@ -4,13 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bar, FormatTabs, Nothing, PageHeader, Scoreboard, Section, type ScoreItem } from "@/components/blocks";
 import { SeasonChart } from "@/components/charts";
+import { RivalTable } from "@/components/head-to-head";
 import { MatchupTable, PAR_NOTE } from "@/components/matchups";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, mainFormat, NotFound, overs, ROLE_LABEL, span,
-  type Format, type FormatStats, type PlayerProfile, type VenueSplit,
+  type Format, type FormatStats, type PlayerProfile, type Rivals, type VenueSplit,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,12 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
   const prof = await load(id);
+  const rivalsFor = mainFormat(prof.formats);
+  const wanted = (sp.format as Format) ?? rivalsFor;
+  // Rivals load alongside; the page still renders if they fail.
+  const rivals = wanted
+    ? await api<Rivals>(`/players/${encodeURIComponent(id)}/rivals`, { format: wanted }).catch(() => null)
+    : null;
   const { player } = prof;
   const available = FORMATS.filter((f) => prof.formats.some((s) => s.format === f));
   const format: Format | undefined =
@@ -208,16 +215,39 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </div>
           )}
 
+          {rivals && rivals.format === format && (
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
+              {(bowlerFirst ? (["bowl", "bat"] as const) : (["bat", "bowl"] as const)).map((role, k) => {
+                const [first, second] = role === "bat"
+                  ? [{ t: "Got out most by", rows: rivals.nemeses }, { t: "Scored most off", rows: rivals.feasted_on }]
+                  : [{ t: "Dismissed most", rows: rivals.bunnies }, { t: "Scored most off them", rows: rivals.punished_by }];
+                if ((!first.rows.length && !second.rows.length) || (role === "bowl" && !bowls) || (role === "bat" && !bats)) return null;
+                return (
+                  <Section key={role} n={7 + k} title={role === "bat" ? "Rivals · batting" : "Rivals · bowling"} aside="24+ balls">
+                    <div className="space-y-6">
+                      {[first, second].filter((x) => x.rows.length).map((x) => (
+                        <div key={x.t}>
+                          <div className="label mb-2">{x.t}</div>
+                          <RivalTable rows={x.rows} side={role} format={format!} />
+                        </div>
+                      ))}
+                    </div>
+                  </Section>
+                );
+              })}
+            </div>
+          )}
+
           {(batVenues.length > 0 || bowlVenues.length > 0) && (
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
               {bats && batVenues.length > 0 && (
-                <Section n={7} title="Best grounds · bat" aside="3+ innings">
+                <Section n={9} title="Best grounds · bat" aside="3+ innings">
                   <VenueTable rows={batVenues} cols={["Inns", "Runs", "Avg", "SR"]} hot={1}
                     cells={(v) => [fmt(v.bat_innings), fmt(v.runs), fmt(v.bat_avg, 2), fmt(v.bat_sr, 1)]} />
                 </Section>
               )}
               {bowls && bowlVenues.length > 0 && (
-                <Section n={8} title="Best grounds · ball" aside="10+ overs">
+                <Section n={10} title="Best grounds · ball" aside="10+ overs">
                   <VenueTable rows={bowlVenues} cols={["Overs", "Wkts", "Econ"]} hot={1}
                     cells={(v) => [overs(v.balls_bowled), fmt(v.wickets), fmt(v.bowl_econ, 2)]} />
                 </Section>
@@ -267,7 +297,7 @@ function Career({ formats, active }: { formats: FormatStats[]; active?: Format }
   const row = (f: FormatStats) => cn(f.format === active && "bg-signal-soft hover:bg-signal-soft");
   return (
     <div className="space-y-10">
-      <Section n={9} title="Career · batting">
+      <Section n={11} title="Career · batting">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -293,7 +323,7 @@ function Career({ formats, active }: { formats: FormatStats[]; active?: Format }
         </div>
       </Section>
       {bowled.length > 0 && (
-        <Section n={10} title="Career · bowling">
+        <Section n={12} title="Career · bowling">
           <div className="border-y">
             <Table>
               <TableHeader>

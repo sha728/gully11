@@ -4,7 +4,7 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- Children before parents (foreign keys).
-DROP TABLE IF EXISTS player_matchups, player_opening, legends, player_teams,
+DROP TABLE IF EXISTS player_h2h, player_matchups, player_opening, legends, player_teams,
     player_venue_stats, player_dismissals, player_wicket_kinds, venue_format_stats, venues,
     player_phase_form, player_phase_stats, player_season_stats, player_format_stats, players;
 
@@ -302,3 +302,23 @@ CREATE TABLE player_opening (
     opened    integer NOT NULL,
     PRIMARY KEY (player_id, format)
 );
+
+-- Batter v bowler, per format: every pair with at least six balls between them.
+-- 'T20' is all T20 cricket (IPL and T20I pairs appear there too). Runs off the bat;
+-- outs credited to the bowler.
+CREATE TABLE player_h2h (
+    batter_id  text NOT NULL REFERENCES players (id),
+    bowler_id  text NOT NULL REFERENCES players (id),
+    format     text NOT NULL,
+    matches    integer NOT NULL,
+    balls      integer NOT NULL,
+    runs       integer NOT NULL,
+    outs       integer NOT NULL,
+    dots       integer NOT NULL,
+    fours      integer NOT NULL,
+    sixes      integer NOT NULL,
+    first_year integer,
+    last_year  integer,
+    PRIMARY KEY (batter_id, bowler_id, format)
+);
+CREATE INDEX player_h2h_bowler ON player_h2h (bowler_id, format);

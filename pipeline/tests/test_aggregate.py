@@ -164,3 +164,30 @@ def test_league_strength_links_leagues_through_shared_players():
 def test_season_stats(db):
     s = row(db, "select * from player_season_stats where player_id='id_a' and format='IPL'")
     assert s["season"] == "2024" and s["runs"] == 4
+
+
+def test_batter_v_bowler(tmp_path, monkeypatch):
+    from gully_pipeline import aggregate
+    monkeypatch.setattr(aggregate, "H2H_MIN_BALLS", 1)   # the fixture match is a few balls long
+    pq_dir = tmp_path / "pq"
+    write_parquet([("1", MATCH)], pq_dir)
+    people = tmp_path / "people.csv"
+    people.write_text("identifier,name,unique_name,key_cricinfo\n"
+                      "id_a,A Batter,A Batter,101\nid_b,B Runner,B Runner,102\nid_c,C Bowler,C Bowler,103\n")
+    db_path = tmp_path / "t.duckdb"
+    aggregate.build(pq_dir, people, db_path)
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        a = row(con, "select * from player_h2h where batter_id='id_a' and bowler_id='id_c' and format='IPL'")
+        # four, wide (not a ball faced), bowled: 2 balls, 4 runs, out once, one dot
+        assert (a["balls"], a["runs"], a["outs"], a["dots"], a["fours"], a["matches"]) == (2, 4, 1, 1, 1, 1)
+        b = row(con, "select * from player_h2h where batter_id='id_b' and bowler_id='id_c' and format='IPL'")
+        assert (b["balls"], b["runs"], b["outs"]) == (1, 1, 0)                # run out: not the bowler's
+        # The same pairs appear under all T20 cricket too, never twice in one format.
+        assert con.execute("select count(*) from player_h2h where format='T20'").fetchone()[0] == 2
+        assert con.execute("select count(*), count(distinct (batter_id, bowler_id, format)) from player_h2h"
+                           ).fetchone() == (4, 4)
+
+
+def test_batter_v_bowler_drops_tiny_samples(db):
+    # Below an over's worth of balls between them, a pair isn't kept.
+    assert db.execute("select count(*) from player_h2h").fetchone()[0] == 0

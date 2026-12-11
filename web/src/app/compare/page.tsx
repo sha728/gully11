@@ -3,11 +3,12 @@ import Link from "next/link";
 import { Bar, Nothing, PageHeader, Section } from "@/components/blocks";
 import { CompareRadar } from "@/components/charts";
 import { ComparePicker } from "@/components/compare-picker";
+import { MeetingCard } from "@/components/head-to-head";
 import { parText, SPLIT_LABEL } from "@/components/matchups";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, NotFound, overs,
-  type Comparison, type Format, type Matchup, type PlayerProfile,
+  type Comparison, type Format, type HeadToHead, type Matchup, type PlayerProfile,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -34,10 +35,14 @@ export default async function ComparePage({ searchParams }: { searchParams: SP }
   const to = /^\d{4}$/.test(sp.to ?? "") ? Number(sp.to) : undefined;
 
   let cmp: Comparison | null = null;
+  let h2h: HeadToHead | null = null;
   let error: string | null = null;
   if (sp.a && sp.b) {
     try {
-      cmp = await api<Comparison>("/compare", { a: sp.a, b: sp.b, format, from_year: from, to_year: to });
+      [cmp, h2h] = await Promise.all([
+        api<Comparison>("/compare", { a: sp.a, b: sp.b, format, from_year: from, to_year: to }),
+        api<HeadToHead>("/h2h", { a: sp.a, b: sp.b, format }),
+      ]);
     } catch (e) {
       error = e instanceof NotFound ? "One of those players isn’t in the records." : "Couldn’t load that comparison.";
     }
@@ -55,7 +60,7 @@ export default async function ComparePage({ searchParams }: { searchParams: SP }
       <ComparePicker key={`${a?.id}-${b?.id}-${format}-${from}-${to}`} a={a} b={b} format={format} from={from} to={to} />
       {error && <Nothing title="Hmm">{error}</Nothing>}
       {!cmp && !error && <Nothing title="Pick two players">Search above, then pick a format.</Nothing>}
-      {cmp && <Result cmp={cmp} />}
+      {cmp && <Result cmp={cmp} h2h={h2h} />}
     </div>
   );
 }
@@ -66,7 +71,7 @@ function sidesOf(p: CP): Set<Side> {
   return new Set<Side>(p.role === "BOWL" ? ["bowl"] : p.role === "AR" ? ["bat", "bowl"] : ["bat"]);
 }
 
-function Result({ cmp }: { cmp: Comparison }) {
+function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
   const [A, B] = cmp.players;
   const range = cmp.from_year || cmp.to_year ? `${cmp.from_year ?? "start"}–${cmp.to_year ?? "now"}` : "career";
   const empty = [A, B].filter((p) => !p.totals.matches);
@@ -136,9 +141,22 @@ function Result({ cmp }: { cmp: Comparison }) {
         </Section>
       </div>
 
+      {h2h && (
+        <Section n={3} title="Against each other" aside={`${FORMAT_LABEL[cmp.format]} · every ball they met · career`}>
+          <div className="grid grid-cols-1 gap-px sm:grid-cols-2">
+            <MeetingCard m={h2h.a_bats} batter={displayName(A)} bowler={displayName(B)} format={cmp.format} tone="a" />
+            <MeetingCard m={h2h.b_bats} batter={displayName(B)} bowler={displayName(A)} format={cmp.format} tone="b" />
+          </div>
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+            Runs off the bat. Outs are wickets credited to the bowler, so run outs don&apos;t count.
+            {cmp.format === "T20" ? " All T20 cricket: IPL, T20Is and the other leagues together." : ""}
+          </p>
+        </Section>
+      )}
+
       <MatchupCompare cmp={cmp} sides={sides} A={A} B={B} />
 
-      <Section n={4} title="Totals">
+      <Section n={5} title="Totals">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -194,7 +212,7 @@ function MatchupCompare({ cmp, sides, A, B }: { cmp: Comparison; sides: Set<Side
   const cell = (m: Matchup | undefined, r: (typeof rows)[number]) =>
     !m ? "–" : `${fmt(r.get(m), r.digits)}${m.small_sample ? "*" : ""}`;
   return (
-    <Section n={3} title="Against pace, spin and each hand" aside={`career · ${fam === "T20" ? "all T20 cricket" : fam}`}>
+    <Section n={4} title="Against pace, spin and each hand" aside={`career · ${fam === "T20" ? "all T20 cricket" : fam}`}>
       <div className="border-y">
         <Table>
           <TableHeader>

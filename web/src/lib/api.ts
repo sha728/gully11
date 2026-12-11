@@ -265,3 +265,37 @@ export function mainFormat(formats: { format: Format; matches: number }[]): Form
   const pool = own.length ? own : formats;
   return pool.sort((a, b) => b.matches - a.matches)[0]?.format;
 }
+
+/** Every ball one player faced from another in a format (pairs with 6+ balls). Runs off
+ * the bat; outs credited to the bowler, so run outs don't count. */
+export interface Meeting {
+  batter_id: string;
+  batter: string;
+  bowler_id: string;
+  bowler: string;
+  format: Format;
+  matches: number;
+  balls: number;
+  runs: number;
+  outs: number;
+  dots: number;
+  fours: number;
+  sixes: number;
+  first_year: number | null;
+  last_year: number | null;
+  average: number | null;
+  strike_rate: number | null;
+  dot_pct: number;
+}
+
+export interface HeadToHead { format: Format; a_bats: Meeting | null; b_bats: Meeting | null }
+
+export interface Rivals {
+  format: Format;
+  /** As a batter: bowlers who got them out most, and the ones they scored most off. */
+  nemeses: Meeting[];
+  feasted_on: Meeting[];
+  /** As a bowler: batters they dismissed most, and the ones who scored most off them. */
+  bunnies: Meeting[];
+  punished_by: Meeting[];
+}

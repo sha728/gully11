@@ -133,6 +133,7 @@ export interface PlayerProfile {
     country: string | null;
     role: Role;
     batting_hand: string | null;
+    gender: Gender;
     bowling_style: string | null;
     bowling_arm?: string | null;
     bowling_type?: string | null;
@@ -175,6 +176,9 @@ export interface Matchup {
   small_sample: boolean;
 }
 
+/** Game-state stats (pipeline gamestate.py): limited overs only, in their own section. */
+export const IMPACT_KEYS = new Set(["wins_added_bat", "impact_bat", "wins_added_bowl", "impact_bowl"]);
+
 export interface Metric {
   key: string;
   label: string;
@@ -183,6 +187,53 @@ export interface Metric {
   value: number | null;
   percentile: number | null;
   qualified: boolean;
+}
+
+/** One slice of a player's career (batting first, No. 3, in wins, v Australia...). */
+export interface SplitRow {
+  value: string;
+  bat_matches: number;
+  bat_innings: number;
+  runs: number;
+  balls_faced: number;
+  outs: number;
+  bat_avg: number | null;
+  bat_sr: number | null;
+  bat_dot_pct: number | null;
+  boundary_pct: number | null;
+  fours: number;
+  sixes: number;
+  bowl_matches: number;
+  bowl_innings: number;
+  balls_bowled: number;
+  runs_conceded: number;
+  wickets: number;
+  bowl_econ: number | null;
+  bowl_avg: number | null;
+  bowl_sr: number | null;
+  bowl_dot_pct: number | null;
+}
+
+export type SplitKind = "innings" | "position" | "result" | "opposition";
+
+export interface Splits {
+  player_id: string;
+  format: Format;
+  innings: SplitRow[];
+  position: SplitRow[];
+  result: SplitRow[];
+  opposition: SplitRow[];
+}
+
+/** Where a player's career numbers in one format rank among qualified players. */
+export interface Ranks {
+  player_id: string;
+  format: Format;
+  min_balls_for_pool: number;
+  min_sample_to_rank: number;
+  pool_batting: number;
+  pool_bowling: number;
+  metrics: Metric[];
 }
 
 export interface Comparison {

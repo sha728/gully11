@@ -113,3 +113,56 @@ def test_rivals_lists(client):
     bumrah = pid(client, "bumrah")
     b = client.get(f"/api/v1/players/{bumrah}/rivals", params={"format": "IPL"}).json()
     assert b["bunnies"] and all(m["bowler_id"] == bumrah for m in b["bunnies"])
+
+
+def test_player_splits_add_up_to_career(client):
+    kohli = pid(client, "kohli")
+    s = client.get(f"/api/v1/players/{kohli}/splits", params={"format": "IPL"}).json()
+    career = client.get(f"/api/v1/players/{kohli}").json()
+    ipl = next(f for f in career["formats"] if f["format"] == "IPL")
+    # Setting v chasing and batting position each cover every innings he batted.
+    assert [r["value"] for r in s["innings"]] == ["set", "chase"]
+    for kind in ("innings", "position"):
+        assert sum(r["runs"] for r in s[kind]) == ipl["runs"]
+        assert sum(r["bat_innings"] for r in s[kind]) == ipl["bat_innings"]
+    assert [int(r["value"]) for r in s["position"]] == sorted(int(r["value"]) for r in s["position"])
+    assert {r["value"] for r in s["result"]} <= {"won", "lost"}
+    opp = [r["balls_faced"] + r["balls_bowled"] for r in s["opposition"]]
+    assert opp == sorted(opp, reverse=True) and len(opp) > 5
+
+
+def test_test_splits_are_by_innings(client):
+    root = pid(client, "joe root", "Test")
+    s = client.get(f"/api/v1/players/{root}/splits", params={"format": "Test"}).json()
+    assert [r["value"] for r in s["innings"]] == ["1", "2", "3", "4"]
+    assert "drawn" in {r["value"] for r in s["result"]}
+
+
+def test_player_ranks(client):
+    bumrah = pid(client, "bumrah")
+    r = client.get(f"/api/v1/players/{bumrah}/ranks", params={"format": "IPL"}).json()
+    econ = next(m for m in r["metrics"] if m["key"] == "bowl_econ")
+    assert econ["qualified"] and econ["percentile"] > 80
+    assert r["pool_bowling"] > 50 and r["pool_batting"] > 50
+    # He hasn't faced enough balls to be ranked as a batter.
+    assert not next(m for m in r["metrics"] if m["key"] == "bat_avg")["qualified"]
+    assert client.get(f"/api/v1/players/{bumrah}/splits", params={"format": "IPL"}).json()["position"]
+
+
+def test_game_state_metrics(client):
+    kohli = pid(client, "virat kohli", "IPL")
+    ranks = client.get(f"/api/v1/players/{kohli}/ranks", params={"format": "IPL"}).json()
+    by = {m["key"]: m for m in ranks["metrics"]}
+    # A long, good IPL career: positive wins added, ranked, in the top half.
+    assert by["wins_added_bat"]["value"] > 0 and by["wins_added_bat"]["percentile"] > 50
+    assert by["impact_bat"]["qualified"]
+    assert by["impact_bowl"]["label"] == "Impact per 4 overs"
+    odi = client.get(f"/api/v1/players/{kohli}/ranks", params={"format": "ODI"}).json()
+    assert {m["key"]: m for m in odi["metrics"]}["impact_bowl"]["label"] == "Impact per 10 overs"
+    # The model doesn't cover Tests.
+    test = client.get(f"/api/v1/players/{kohli}/ranks", params={"format": "Test"}).json()
+    assert not {m["key"] for m in test["metrics"]} & {"wins_added_bat", "impact_bat"}
+    # Bumrah: elite bowler on both.
+    bumrah = pid(client, "jasprit bumrah", "IPL")
+    b = {m["key"]: m for m in client.get(f"/api/v1/players/{bumrah}/ranks", params={"format": "IPL"}).json()["metrics"]}
+    assert b["wins_added_bowl"]["percentile"] > 90 and b["impact_bowl"]["percentile"] > 90

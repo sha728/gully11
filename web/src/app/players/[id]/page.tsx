@@ -1,3 +1,5 @@
+import { PageSide } from "@/components/gender-switch";
+import { ImpactNote, RankList, SplitsPanel } from "@/components/splits";
 import { ScalesIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, mainFormat, NotFound, overs, ROLE_LABEL, span,
-  type Format, type FormatStats, type PlayerProfile, type Rivals, type VenueSplit,
+  type Format, type FormatStats, type PlayerProfile, type Ranks, type Rivals, type Splits, type VenueSplit,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -49,9 +51,14 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const rivalsFor = mainFormat(prof.formats);
   const wanted = (sp.format as Format) ?? rivalsFor;
   // Rivals load alongside; the page still renders if they fail.
-  const rivals = wanted
-    ? await api<Rivals>(`/players/${encodeURIComponent(id)}/rivals`, { format: wanted }).catch(() => null)
-    : null;
+  const pid = encodeURIComponent(id);
+  const [rivals, splits, ranks] = wanted
+    ? await Promise.all([
+        api<Rivals>(`/players/${pid}/rivals`, { format: wanted }).catch(() => null),
+        api<Splits>(`/players/${pid}/splits`, { format: wanted }).catch(() => null),
+        api<Ranks>(`/players/${pid}/ranks`, { format: wanted }).catch(() => null),
+      ])
+    : [null, null, null];
   const { player } = prof;
   const available = FORMATS.filter((f) => prof.formats.some((s) => s.format === f));
   const format: Format | undefined =
@@ -74,6 +81,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   // Lead with the player's main suit: bowlers show the ball first and only it is
   // highlighted; everyone else leads with the bat.
   const bowlerFirst = bowls && (player.role === "BOWL" || !bats);
+  const roles = bowlerFirst ? (["bowl", "bat"] as const) : (["bat", "bowl"] as const);
   const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`;
   const board: ScoreItem[] = [];
   if (cur) {
@@ -96,6 +104,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-12">
+      <PageSide gender={player.gender} />
       <div>
         <PageHeader
           kicker={[player.country, ROLE_LABEL[player.role], span(player.era_start, player.era_end)].filter(Boolean).join(" · ")}
@@ -128,8 +137,21 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         <>
           <Scoreboard items={board} />
 
+          {ranks && ranks.format === format && (
+            <Section n={1} title="Where they rank" aside={`${FORMAT_LABEL[format!]} · career`}>
+              <RankList ranks={ranks} sides={roles.filter((r) => (r === "bat" ? bats : bowls))} />
+            </Section>
+          )}
+
+          {ranks && ranks.format === format && format !== "Test" && (
+            <Section n={2} title="Match impact" aside={`${FORMAT_LABEL[format!]} · career`}>
+              <RankList ranks={ranks} impact sides={roles.filter((r) => (r === "bat" ? bats : bowls))} />
+              <ImpactNote />
+            </Section>
+          )}
+
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.7fr_1fr]">
-            <Section n={1} title="Season by season" aside={FORMAT_LABEL[format!]}>
+            <Section n={3} title="Season by season" aside={FORMAT_LABEL[format!]}>
               {seasons.length > 1 ? (
                 <SeasonChart showBowling={bowls} initial={bowlerFirst ? "bowl" : "bat"}
                   data={seasons.map((s) => ({ season: s.season!, runs: s.runs, bat_avg: s.bat_avg,
@@ -137,7 +159,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               ) : <Nothing title="One season">Only one season in this format so far.</Nothing>}
             </Section>
 
-            <Section n={2} title="How they get out" aside={outs ? `${outs} dismissals` : undefined}>
+            <Section n={4} title="How they get out" aside={outs ? `${outs} dismissals` : undefined}>
               {dismissals.length ? (
                 <ul className="space-y-3.5">
                   {dismissals.map((d, i) => (
@@ -162,7 +184,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                 const rows = phases.filter((p) => p.role === role);
                 if (!rows.length || (role === "bowl" && !bowls) || (role === "bat" && !bats)) return null;
                 return (
-                  <Section key={role} n={3 + k} title={role === "bat" ? "Batting by phase" : "Bowling by phase"}>
+                  <Section key={role} n={5 + k} title={role === "bat" ? "Batting by phase" : "Bowling by phase"}>
                     <div className="border-y">
                       <Table>
                         <TableHeader>
@@ -204,7 +226,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                   const rows = matchups.filter((m) => m.role === role);
                   if (!rows.length || (role === "bowl" && !bowls) || (role === "bat" && !bats)) return null;
                   return (
-                    <Section key={role} n={5 + k} title={role === "bat" ? "Against pace and spin" : "Against left- and right-handers"}
+                    <Section key={role} n={7 + k} title={role === "bat" ? "Against pace and spin" : "Against left- and right-handers"}
                       aside={famLabel}>
                       <MatchupTable rows={rows} />
                     </Section>
@@ -215,6 +237,13 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </div>
           )}
 
+          {splits && splits.format === format && (
+            <Section n={9} title="Splits" aside={`${FORMAT_LABEL[format!]} · career`}>
+              <SplitsPanel splits={splits} isTest={format === "Test"}
+                sides={roles.filter((r) => (r === "bat" ? (cur.balls_faced ?? 0) >= 60 : bowls))} />
+            </Section>
+          )}
+
           {rivals && rivals.format === format && (
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
               {(bowlerFirst ? (["bowl", "bat"] as const) : (["bat", "bowl"] as const)).map((role, k) => {
@@ -223,7 +252,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                   : [{ t: "Dismissed most", rows: rivals.bunnies }, { t: "Scored most off them", rows: rivals.punished_by }];
                 if ((!first.rows.length && !second.rows.length) || (role === "bowl" && !bowls) || (role === "bat" && !bats)) return null;
                 return (
-                  <Section key={role} n={7 + k} title={role === "bat" ? "Rivals · batting" : "Rivals · bowling"} aside="24+ balls">
+                  <Section key={role} n={10 + k} title={role === "bat" ? "Rivals · batting" : "Rivals · bowling"} aside="24+ balls">
                     <div className="space-y-6">
                       {[first, second].filter((x) => x.rows.length).map((x) => (
                         <div key={x.t}>
@@ -241,13 +270,13 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           {(batVenues.length > 0 || bowlVenues.length > 0) && (
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
               {bats && batVenues.length > 0 && (
-                <Section n={9} title="Best grounds · bat" aside="3+ innings">
+                <Section n={12} title="Best grounds · bat" aside="3+ innings">
                   <VenueTable rows={batVenues} cols={["Inns", "Runs", "Avg", "SR"]} hot={1}
                     cells={(v) => [fmt(v.bat_innings), fmt(v.runs), fmt(v.bat_avg, 2), fmt(v.bat_sr, 1)]} />
                 </Section>
               )}
               {bowls && bowlVenues.length > 0 && (
-                <Section n={10} title="Best grounds · ball" aside="10+ overs">
+                <Section n={13} title="Best grounds · ball" aside="10+ overs">
                   <VenueTable rows={bowlVenues} cols={["Overs", "Wkts", "Econ"]} hot={1}
                     cells={(v) => [overs(v.balls_bowled), fmt(v.wickets), fmt(v.bowl_econ, 2)]} />
                 </Section>
@@ -297,7 +326,7 @@ function Career({ formats, active }: { formats: FormatStats[]; active?: Format }
   const row = (f: FormatStats) => cn(f.format === active && "bg-signal-soft hover:bg-signal-soft");
   return (
     <div className="space-y-10">
-      <Section n={11} title="Career · batting">
+      <Section n={14} title="Career · batting">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -323,7 +352,7 @@ function Career({ formats, active }: { formats: FormatStats[]; active?: Format }
         </div>
       </Section>
       {bowled.length > 0 && (
-        <Section n={12} title="Career · bowling">
+        <Section n={15} title="Career · bowling">
           <div className="border-y">
             <Table>
               <TableHeader>

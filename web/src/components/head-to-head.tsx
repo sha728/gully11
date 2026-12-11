@@ -1,37 +1,29 @@
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fmt, FORMAT_LABEL, type Format, type Meeting } from "@/lib/api";
+import { fmt, type Format, type Meeting } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const years = (m: Meeting) => (m.first_year === m.last_year ? `${m.first_year}` : `${m.first_year}–${m.last_year}`);
 
 /** One batter against one bowler: the numbers that matter, scoreboard style. */
-export function MeetingCard({ m, batter, bowler, format, tone }: {
-  m: Meeting | null; batter: string; bowler: string; format: Format; tone: "a" | "b";
+export function MeetingCard({ m, batter, bowler, tone }: {
+  m: Meeting; batter: string; bowler: string; tone: "a" | "b";
 }) {
   return (
     <div className="border bg-card p-4 sm:p-5">
       <div className="label">
         <span className={tone === "a" ? "text-chart-1" : "text-chart-2"}>{batter}</span> batting v {bowler}
       </div>
-      {!m ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          They haven&apos;t met for an over&apos;s worth of balls in {FORMAT_LABEL[format]} cricket in the records.
-        </p>
-      ) : (
-        <>
-          <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <Stat label="Runs" value={fmt(m.runs)} big />
-            <Stat label="Balls" value={fmt(m.balls)} />
-            <Stat label="Outs" value={fmt(m.outs)} big />
-            <Stat label="Average" value={m.average == null ? "–" : fmt(m.average, 1)} />
-            <Stat label="Strike rate" value={fmt(m.strike_rate, 1)} />
-          </div>
-          <p className="mt-3 font-mono text-[11px] text-muted-foreground">
-            {fmt(m.dot_pct, 1)}% dots · {m.fours} fours · {m.sixes} sixes · {m.matches} {m.matches === 1 ? "match" : "matches"} · {years(m)}
-          </p>
-        </>
-      )}
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+        <Stat label="Runs" value={fmt(m.runs)} big />
+        <Stat label="Balls" value={fmt(m.balls)} />
+        <Stat label="Outs" value={fmt(m.outs)} big />
+        <Stat label="Average" value={m.average == null ? "–" : fmt(m.average, 1)} />
+        <Stat label="Strike rate" value={fmt(m.strike_rate, 1)} />
+      </div>
+      <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+        {fmt(m.dot_pct, 1)}% dots · {m.fours} fours · {m.sixes} sixes · {m.matches} {m.matches === 1 ? "match" : "matches"} · {years(m)}
+      </p>
     </div>
   );
 }

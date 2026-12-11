@@ -40,26 +40,26 @@ export function SiteHeader() {
   const active = (href: string) => path === href || path.startsWith(href + "/");
   return (
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 md:gap-4 lg:gap-6">
         <Wordmark />
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden shrink-0 items-center md:flex lg:gap-1">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               className={cn(
-                "relative px-2.5 py-1.5 font-mono text-xs tracking-wide uppercase transition-colors",
+                "relative px-1.5 py-1.5 font-mono lg:px-2.5 text-xs tracking-wide whitespace-nowrap uppercase transition-colors",
                 active(n.href) ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {n.label}
-              {active(n.href) && <span className="absolute inset-x-2.5 -bottom-[13px] h-0.5 bg-signal" />}
+              {active(n.href) && <span className="absolute inset-x-1.5 -bottom-[13px] h-0.5 bg-signal lg:inset-x-2.5" />}
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex min-w-0 items-center gap-1">
           <Suspense><GenderSwitch className="mr-1 hidden sm:flex" /></Suspense>
-          <SearchTrigger className="hidden w-64 sm:flex" />
+          <SearchTrigger collapse className="hidden w-52 sm:flex lg:w-52 xl:w-64" />
           <SoundToggle />
           <ThemeToggle />
           <Sheet open={open} onOpenChange={setOpen}>

@@ -4,7 +4,7 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- Children before parents (foreign keys).
-DROP TABLE IF EXISTS player_h2h, player_matchups, player_opening, legends, player_teams,
+DROP TABLE IF EXISTS player_splits, player_h2h, player_matchups, player_opening, legends, player_teams,
     player_venue_stats, player_dismissals, player_wicket_kinds, venue_format_stats, venues,
     player_phase_form, player_phase_stats, player_season_stats, player_format_stats, players;
 
@@ -60,6 +60,17 @@ CREATE TABLE player_format_stats (
     bowl_dot_pct  double precision,
     catches       integer NOT NULL,
     stumpings     integer NOT NULL,
+    -- Game-state model (pipeline gamestate.py), limited overs only; 0 in Tests and in
+    -- matches it leaves out (DLS, The Hundred). Wins added: change in the side's win
+    -- probability, summed. Impact: runs added to the side's projected total, summed;
+    -- runs_saved is the bowling side of it (positive is good).
+    wpa_bat            double precision NOT NULL DEFAULT 0,
+    impact_bat         double precision NOT NULL DEFAULT 0,
+    impact_bat_balls   integer NOT NULL DEFAULT 0,
+    impact_bat_inns    integer NOT NULL DEFAULT 0,
+    wpa_bowl           double precision NOT NULL DEFAULT 0,
+    runs_saved         double precision NOT NULL DEFAULT 0,
+    impact_bowl_balls  integer NOT NULL DEFAULT 0,
     PRIMARY KEY (player_id, format)
 );
 
@@ -323,3 +334,30 @@ CREATE TABLE player_h2h (
     PRIMARY KEY (batter_id, bowler_id, format)
 );
 CREATE INDEX player_h2h_bowler ON player_h2h (bowler_id, format);
+
+-- Career splits per format, for the player page and Compare. split is 'innings' (limited
+-- overs: 'set' when the player's team batted first, 'chase' when second; Tests: '1'-'4'),
+-- 'position' (batting order '1'-'11'), 'result' ('won', 'lost', 'drawn') or
+-- 'opposition' (the other team's name). Batting outs end an innings (run outs count);
+-- wickets are those credited to the bowler.
+CREATE TABLE player_splits (
+    player_id      text NOT NULL REFERENCES players (id),
+    format         text NOT NULL,
+    split          text NOT NULL,
+    value          text NOT NULL,
+    bat_matches    integer NOT NULL,
+    bat_innings    integer NOT NULL,
+    runs           integer NOT NULL,
+    balls_faced    integer NOT NULL,
+    outs           integer NOT NULL,
+    bat_dots       integer NOT NULL,
+    fours          integer NOT NULL,
+    sixes          integer NOT NULL,
+    bowl_matches   integer NOT NULL,
+    bowl_innings   integer NOT NULL,
+    balls_bowled   integer NOT NULL,
+    runs_conceded  integer NOT NULL,
+    wickets        integer NOT NULL,
+    bowl_dots      integer NOT NULL,
+    PRIMARY KEY (player_id, format, split, value)
+);

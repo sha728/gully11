@@ -4,12 +4,13 @@ import { Bar, Nothing, PageHeader, Section } from "@/components/blocks";
 import { CompareRadar } from "@/components/charts";
 import { ComparePicker } from "@/components/compare-picker";
 import { MeetingCard } from "@/components/head-to-head";
+import { ImpactNote, SplitCompare } from "@/components/splits";
 import { siteGender } from "@/lib/gender";
 import { parText, SPLIT_LABEL } from "@/components/matchups";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, defaultFormat, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, NotFound, overs,
-  type Comparison, type Format, type HeadToHead, type Matchup, type PlayerProfile,
+  api, defaultFormat, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, IMPACT_KEYS, NotFound, overs,
+  type Comparison, type Format, type HeadToHead, type Matchup, type PlayerProfile, type Splits,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -39,13 +40,18 @@ export default async function ComparePage({ searchParams }: { searchParams: SP }
 
   let cmp: Comparison | null = null;
   let h2h: HeadToHead | null = null;
+  let splits: [Splits, Splits] | null = null;
   let error: string | null = null;
   if (sp.a && sp.b) {
     try {
-      [cmp, h2h] = await Promise.all([
+      let sa: Splits | null, sb: Splits | null;
+      [cmp, h2h, sa, sb] = await Promise.all([
         api<Comparison>("/compare", { a: sp.a, b: sp.b, format, from_year: from, to_year: to }),
         api<HeadToHead>("/h2h", { a: sp.a, b: sp.b, format }),
+        api<Splits>(`/players/${encodeURIComponent(sp.a)}/splits`, { format }).catch(() => null),
+        api<Splits>(`/players/${encodeURIComponent(sp.b)}/splits`, { format }).catch(() => null),
       ]);
+      splits = sa && sb ? [sa, sb] : null;
     } catch (e) {
       error = e instanceof NotFound ? "One of those players isn’t in the records." : "Couldn’t load that comparison.";
     }
@@ -63,7 +69,7 @@ export default async function ComparePage({ searchParams }: { searchParams: SP }
       <ComparePicker key={`${a?.id}-${b?.id}-${format}-${from}-${to}`} a={a} b={b} format={format} from={from} to={to} />
       {error && <Nothing title="Hmm">{error}</Nothing>}
       {!cmp && !error && <Nothing title="Pick two players">Search above, then pick a format.</Nothing>}
-      {cmp && <Result cmp={cmp} h2h={h2h} />}
+      {cmp && <Result cmp={cmp} h2h={h2h} splits={splits} />}
     </div>
   );
 }
@@ -74,7 +80,7 @@ function sidesOf(p: CP): Set<Side> {
   return new Set<Side>(p.role === "BOWL" ? ["bowl"] : p.role === "AR" ? ["bat", "bowl"] : ["bat"]);
 }
 
-function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
+function Result({ cmp, h2h, splits }: { cmp: Comparison; h2h: HeadToHead | null; splits: [Splits, Splits] | null }) {
   const [A, B] = cmp.players;
   const range = cmp.from_year || cmp.to_year ? `${cmp.from_year ?? "start"}–${cmp.to_year ?? "now"}` : "career";
   const empty = [A, B].filter((p) => !p.totals.matches);
@@ -82,7 +88,14 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
   // Two players are compared on the sides they share; a batter against a bowler has none, so show both.
   const shared = [...sidesOf(A)].filter((s) => sidesOf(B).has(s));
   const sides = new Set<Side>(shared.length ? shared : ["bat", "bowl"]);
-  const rows = A.metrics.map((m, i) => ({ m, mb: B.metrics[i] })).filter(({ m }) => sides.has(m.side));
+  const all = A.metrics.map((m, i) => ({ m, mb: B.metrics[i] })).filter(({ m }) => sides.has(m.side));
+  // Plain stats feed the shape and "where each one wins"; the game-state ones get their own section.
+  const rows = all.filter(({ m }) => !IMPACT_KEYS.has(m.key));
+  const impact = all.filter(({ m }) => IMPACT_KEYS.has(m.key));
+  const n = { h2h: 3 + (impact.length ? 1 : 0) };
+  const nMu = n.h2h + (h2h ? 1 : 0);
+  const nSplits = nMu + (FAMILY[cmp.format] ? 1 : 0);
+  const nTotals = nSplits + (splits ? 1 : 0);
   const radar = rows.map(({ m, mb }) => ({ label: m.label, a: m.percentile, b: mb.percentile }));
 
   const totals = ([
@@ -109,34 +122,7 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
 
         <Section n={2} title="Where each one wins">
           <div className="space-y-4">
-            {rows.map(({ m, mb }) => {
-              // Only call a winner when both have enough balls to be ranked.
-              const better = m.qualified && mb.qualified && m.value != null && mb.value != null && m.value !== mb.value
-                ? ((m.value > mb.value) === m.higher_is_better ? "a" : "b") : null;
-              const shown = (x: typeof m) => x.value == null ? "–" : `${fmt(x.value, 2)}${x.qualified ? "" : "*"}`;
-              return (
-                <div key={m.key}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                    <span className={cn("font-mono tnum", better === "a" ? "font-bold text-chart-1" : "text-muted-foreground")}>
-                      {shown(m)}
-                    </span>
-                    <span className="label">{m.label}{!m.higher_is_better && " ↓"}</span>
-                    <span className={cn("font-mono tnum", better === "b" ? "font-bold text-chart-2" : "text-muted-foreground")}>
-                      {shown(mb)}
-                    </span>
-                  </div>
-                  {/* percentile bars grow outward from the middle */}
-                  <div className="grid grid-cols-2 gap-1">
-                    <Bar value={m.percentile ?? 0} tone="a" className="[&>div]:ml-auto" />
-                    <Bar value={mb.percentile ?? 0} tone="b" />
-                  </div>
-                  <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground">
-                    <span>{m.percentile != null ? `p${Math.round(m.percentile)}` : ""}</span>
-                    <span>{mb.percentile != null ? `p${Math.round(mb.percentile)}` : ""}</span>
-                  </div>
-                </div>
-              );
-            })}
+            {rows.map(({ m, mb }) => <MetricPair key={m.key} m={m} mb={mb} />)}
           </div>
           <p className="mt-4 font-mono text-[11px] text-muted-foreground">
             ↓ lower is better. Bars show percentile among qualified players. * fewer than {cmp.min_sample_to_rank} balls: shown, not ranked.
@@ -144,12 +130,30 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
         </Section>
       </div>
 
-      {h2h && (
-        <Section n={3} title="Against each other" aside={`${FORMAT_LABEL[cmp.format]} · every ball they met · career`}>
-          <div className="grid grid-cols-1 gap-px sm:grid-cols-2">
-            <MeetingCard m={h2h.a_bats} batter={displayName(A)} bowler={displayName(B)} format={cmp.format} tone="a" />
-            <MeetingCard m={h2h.b_bats} batter={displayName(B)} bowler={displayName(A)} format={cmp.format} tone="b" />
+      {impact.length > 0 && (
+        <Section n={3} title="Match impact" aside={`${FORMAT_LABEL[cmp.format]} · ${range}`}>
+          <div className="grid grid-cols-1 gap-x-12 gap-y-4 md:grid-cols-2">
+            {impact.map(({ m, mb }) => <MetricPair key={m.key} m={m} mb={mb} signed
+              label={`${m.label} · ${m.side === "bat" ? "batting" : "bowling"}`} />)}
           </div>
+          <ImpactNote />
+        </Section>
+      )}
+
+      {h2h && (
+        <Section n={n.h2h} title="Against each other" aside={`${FORMAT_LABEL[cmp.format]} · every ball they met · career`}>
+          {/* Only the way round that happened: a batter v a bowler is one contest.
+              Two all-rounders who bowled at each other get both. */}
+          {h2h.a_bats || h2h.b_bats ? (
+            <div className={cn("grid grid-cols-1 gap-px", h2h.a_bats && h2h.b_bats && "sm:grid-cols-2")}>
+              {h2h.a_bats && <MeetingCard m={h2h.a_bats} batter={displayName(A)} bowler={displayName(B)} tone="a" />}
+              {h2h.b_bats && <MeetingCard m={h2h.b_bats} batter={displayName(B)} bowler={displayName(A)} tone="b" />}
+            </div>
+          ) : (
+            <p className="border bg-card p-4 text-sm text-muted-foreground sm:p-5">
+              They haven&apos;t faced each other in {FORMAT_LABEL[cmp.format]} cricket, or not for a full over&apos;s worth of balls.
+            </p>
+          )}
           <p className="mt-2 font-mono text-[11px] text-muted-foreground">
             Runs off the bat. Outs are wickets credited to the bowler, so run outs don&apos;t count.
             {cmp.format === "T20" ? " All T20 cricket: IPL, T20Is and the other leagues together." : ""}
@@ -158,9 +162,17 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
         </Section>
       )}
 
-      <MatchupCompare cmp={cmp} sides={sides} A={A} B={B} />
+      <MatchupCompare n={nMu} cmp={cmp} sides={sides} A={A} B={B} />
 
-      <Section n={3 + (h2h ? 1 : 0) + (FAMILY[cmp.format] ? 1 : 0)} title="Totals">
+      {splits && (
+        <Section n={nSplits} title="Splits, side by side"
+          aside={`${FORMAT_LABEL[cmp.format]} · career`}>
+          <SplitCompare a={splits[0]} b={splits[1]} nameA={displayName(A)} nameB={displayName(B)}
+            sides={(["bat", "bowl"] as const).filter((s) => sides.has(s))} isTest={cmp.format === "Test"} />
+        </Section>
+      )}
+
+      <Section n={nTotals} title="Totals">
         <div className="border-y">
           <Table>
             <TableHeader>
@@ -195,7 +207,7 @@ function Result({ cmp, h2h }: { cmp: Comparison; h2h: HeadToHead | null }) {
 
 
 /** Career against pace and spin (batting) and each hand (bowling), side by side. */
-function MatchupCompare({ cmp, sides, A, B }: { cmp: Comparison; sides: Set<Side>; A: CP; B: CP }) {
+function MatchupCompare({ n, cmp, sides, A, B }: { n: number; cmp: Comparison; sides: Set<Side>; A: CP; B: CP }) {
   const fam = FAMILY[cmp.format];
   if (!fam) return null;  // no matchup data for women's cricket yet
   const pick = (p: CP, role: Side, split: string) => p.matchups?.find((m) => m.role === role && m.split === split);
@@ -217,7 +229,7 @@ function MatchupCompare({ cmp, sides, A, B }: { cmp: Comparison; sides: Set<Side
   const cell = (m: Matchup | undefined, r: (typeof rows)[number]) =>
     !m ? "–" : `${fmt(r.get(m), r.digits)}${m.small_sample ? "*" : ""}`;
   return (
-    <Section n={4} title="Against pace, spin and each hand" aside={`career · ${fam === "T20" ? "all T20 cricket" : fam}`}>
+    <Section n={n} title="Against pace, spin and each hand" aside={`career · ${fam === "T20" ? "all T20 cricket" : fam}`}>
       <div className="border-y">
         <Table>
           <TableHeader>
@@ -245,5 +257,38 @@ function MatchupCompare({ cmp, sides, A, B }: { cmp: Comparison; sides: Set<Side
       </div>
       <p className="mt-2 font-mono text-[11px] text-muted-foreground">↓ lower is better. * fewer than 120 balls: shown, not compared.</p>
     </Section>
+  );
+}
+
+type M = CP["metrics"][number];
+
+/** One stat for both players: figures either side, percentile bars growing outward. */
+function MetricPair({ m, mb, label, signed = false }: { m: M; mb: M; label?: string; signed?: boolean }) {
+  // Only call a winner when both have enough balls to be ranked.
+  const better = m.qualified && mb.qualified && m.value != null && mb.value != null && m.value !== mb.value
+    ? ((m.value > mb.value) === m.higher_is_better ? "a" : "b") : null;
+  const shown = (x: typeof m) => x.value == null ? "–"
+    : `${signed && x.value > 0 ? "+" : ""}${fmt(x.value, 2)}${x.qualified ? "" : "*"}`;
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+        <span className={cn("font-mono tnum", better === "a" ? "font-bold text-chart-1" : "text-muted-foreground")}>
+          {shown(m)}
+        </span>
+        <span className="label text-center">{label ?? m.label}{!m.higher_is_better && " ↓"}</span>
+        <span className={cn("font-mono tnum", better === "b" ? "font-bold text-chart-2" : "text-muted-foreground")}>
+          {shown(mb)}
+        </span>
+      </div>
+      {/* percentile bars grow outward from the middle */}
+      <div className="grid grid-cols-2 gap-1">
+        <Bar value={m.percentile ?? 0} tone="a" className="[&>div]:ml-auto" />
+        <Bar value={mb.percentile ?? 0} tone="b" />
+      </div>
+      <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground">
+        <span>{m.percentile != null ? `p${Math.round(m.percentile)}` : ""}</span>
+        <span>{mb.percentile != null ? `p${Math.round(mb.percentile)}` : ""}</span>
+      </div>
+    </div>
   );
 }

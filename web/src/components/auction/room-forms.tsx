@@ -1,19 +1,19 @@
 "use client";
 
-import { ArrowRightIcon, GavelIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, GavelIcon, TrophyIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { auctionApi, saveSeat } from "@/lib/auction";
+import { auctionApi, saveSeat, type Mode } from "@/lib/auction";
 
 const TEAMS = [2, 4, 6, 8, 10];
 
-export function CreateRoom() {
+export function CreateRoom({ initialMode = "mega" }: { initialMode?: Mode }) {
   const router = useRouter();
   const [nickname, setNickname] = useState("");
-  const [mode, setMode] = useState<"mega" | "mini">("mega");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [teams, setTeams] = useState(10);
   const [friends, setFriends] = useState(0);
   const [speed, setSpeed] = useState<"normal" | "fast">("normal");
@@ -25,7 +25,7 @@ export function CreateRoom() {
     setBusy(true);
     setError(null);
     try {
-      const seat = await auctionApi.create({ nickname: nickname.trim() || "Host", teams: mode === "mini" ? 10 : teams, humans: 1 + friends, speed, mode });
+      const seat = await auctionApi.create({ nickname: nickname.trim() || "Host", teams: mode === "mega" ? teams : 10, humans: 1 + friends, speed, mode });
       saveSeat(seat);
       router.push(`/auction/${seat.code}`);
     } catch (err) {
@@ -39,13 +39,16 @@ export function CreateRoom() {
       <Field label="Your name">
         <Input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24} placeholder="Host" className="h-10" />
       </Field>
-      <Field label="Auction" hint={mode === "mega"
-        ? "Every IPL player of the last three seasons, ₹120 cr each, empty squads."
-        : "The real IPL 2026 auction: the 10 franchises with their retained squads and real purses, the 77 players sold that day in the real sets. At the end, see what really happened."}>
-        <ToggleGroup type="single" value={mode} variant="outline"
-          onValueChange={(v) => { if (!v) return; setMode(v as "mega" | "mini"); if (v === "mini") setTeams(10); }}>
+      <Field label="Auction" hint={{
+        mega: "Every IPL player of the last three seasons, ₹120 cr each, empty squads.",
+        mini: "The real IPL 2026 auction: the 10 franchises with their retained squads and real purses, the 77 players sold that day in the real sets. At the end, see what really happened.",
+        squads: "No auction: the 10 franchises with their real IPL 2026 squads. Look through them, pick your team (friends pick theirs), then go straight to the season.",
+      }[mode]}>
+        <ToggleGroup type="single" value={mode} variant="outline" className="flex-wrap"
+          onValueChange={(v) => { if (!v) return; setMode(v as Mode); if (v !== "mega") setTeams(10); }}>
           <ToggleGroupItem value="mega" className="px-4 font-mono text-xs uppercase">Mega auction</ToggleGroupItem>
           <ToggleGroupItem value="mini" className="px-4 font-mono text-xs uppercase">IPL 2026 replay</ToggleGroupItem>
+          <ToggleGroupItem value="squads" className="px-4 font-mono text-xs uppercase">Skip to the season</ToggleGroupItem>
         </ToggleGroup>
       </Field>
       {mode === "mega" && (
@@ -63,15 +66,16 @@ export function CreateRoom() {
           <Button type="button" variant="outline" size="icon" onClick={() => setFriends((f) => Math.min(teams - 1, f + 1))} aria-label="More friends">+</Button>
         </div>
       </Field>
-      <Field label="Clock" hint={speed === "normal" ? "15 s to open a player, 10 s after each bid." : "8 s to open, 5 s after each bid."}>
+      {mode !== "squads" && <Field label="Clock" hint={speed === "normal" ? "15 s to open a player, 10 s after each bid." : "8 s to open, 5 s after each bid."}>
         <ToggleGroup type="single" value={speed} variant="outline" onValueChange={(v) => v && setSpeed(v as "normal" | "fast")}>
           <ToggleGroupItem value="normal" className="px-4 font-mono text-xs uppercase">Normal</ToggleGroupItem>
           <ToggleGroupItem value="fast" className="px-4 font-mono text-xs uppercase">Fast</ToggleGroupItem>
         </ToggleGroup>
-      </Field>
+      </Field>}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" size="lg" disabled={busy} className="h-11 font-mono uppercase">
-        <GavelIcon weight="fill" />{busy ? "Setting up the room…" : "Create room"}
+        {mode === "squads" ? <TrophyIcon weight="fill" /> : <GavelIcon weight="fill" />}
+        {busy ? "Setting up the room…" : mode === "squads" ? "Pick your team" : "Create room"}
       </Button>
     </form>
   );

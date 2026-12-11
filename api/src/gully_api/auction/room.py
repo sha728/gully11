@@ -188,15 +188,16 @@ class Room:
         return t[f"accelerated_{kind}" if self.accelerated else kind]
 
     def start(self, now: float, token: str | None) -> None:
+        what = "season" if self.mode == "squads" else "auction"
         if token != self.host_token:
-            raise AuctionError("Only the host can start the auction.")
+            raise AuctionError(f"Only the host can start the {what}.")
         if self.phase != "lobby":
-            raise AuctionError("The auction has already started.")
+            raise AuctionError(f"The {what} has already started.")
         for f in self.franchises.values():           # empty human seats become bots
             if not f.bot and f.owner is None:
                 f.bot = True
         self.phase = "live"
-        self._next_lot(now)
+        self._next_lot(now)          # squads mode has no lots: it ends here, ready for the season
 
     def _next_lot(self, now: float) -> None:
         self.lot = None

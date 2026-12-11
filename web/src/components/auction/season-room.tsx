@@ -502,18 +502,29 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
       {mineTeam && !season.champion && token && (
         <section id="your-xi" className={cn("scroll-mt-20 border", nextIsMine && "border-signal/60")}>
           <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing}
-            className="flex w-full items-start justify-between gap-4 px-4 py-3 text-left hover:bg-muted/40">
-            <span className="min-w-0">
+            className="block w-full px-4 py-3 text-left hover:bg-muted/40">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <span className="label">Your XI · {mineTeam.name}</span>
-              <span className="mt-1 block text-sm">
-                {xiNames.map((n, i) => <span key={i}>{i > 0 && <span className="text-muted-foreground"> · </span>}<span className="font-mono text-[10px] text-muted-foreground">{i + 1}</span> {n}</span>)}
-                {subName && <span className="text-muted-foreground"> · sub {subName}</span>}
+              <span className="flex items-center gap-1.5 font-mono text-[11px] whitespace-nowrap text-signal uppercase">
+                {editing ? "Close" : nextIsMine ? "Change for this match" : "Change XI"}
+                <CaretDownIcon className={cn("transition-transform", editing && "rotate-180")} />
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-signal uppercase">
-              {editing ? "Close" : nextIsMine ? "Change for this match" : "Change XI"}
-              <CaretDownIcon className={cn("transition-transform", editing && "rotate-180")} />
-            </span>
+            {/* The batting order, one player a line: down the first column, then the second. */}
+            <ol className="mt-2 grid grid-flow-row grid-cols-1 gap-x-6 gap-y-0.5 text-sm sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6">
+              {xiNames.map((n, i) => (
+                <li key={i} className="flex min-w-0 items-baseline gap-2">
+                  <span className="w-4 shrink-0 text-right font-mono text-[10px] text-muted-foreground tnum">{i + 1}</span>
+                  <span className="truncate">{n}</span>
+                </li>
+              ))}
+            </ol>
+            {subName && (
+              <span className="mt-1.5 flex items-baseline gap-2 text-sm text-muted-foreground">
+                <span className="w-4 shrink-0 text-right font-mono text-[10px]">sub</span>
+                <span className="truncate">{subName}</span>
+              </span>
+            )}
           </button>
           {editing && <div className="border-t p-4"><XiEditor key={xiKey(mineTeam)} code={code} team={mineTeam} token={token} onSaved={saved} justSaved={justSaved} /></div>}
         </section>

@@ -2,6 +2,7 @@
 
 import { CrownIcon, GavelIcon, HandPalmIcon, RobotIcon, TrophyIcon, UserIcon, WifiSlashIcon } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { ShareBox } from "@/components/xi/share-box";
 import { ROLE_LABEL, type Role } from "@/lib/api";
 import {
   auctionApi, loadSeat, money, ROLE_ORDER, saveSeat, useRoom,
-  type FranchiseView, type RoomState, type Summary,
+  type FranchiseView, type PoolPlayer, type RoomState, type Summary,
 } from "@/lib/auction";
 import { music } from "@/lib/music";
 import { gavel, paddle } from "@/lib/stadium";
@@ -21,14 +22,23 @@ export function AuctionRoom({ code }: { code: string }) {
   const [ready, setReady] = useState(false);
   useEffect(() => { setToken(loadSeat(code)?.token ?? null); setReady(true); }, [code]);
   const room = useRoom(code, token, ready);
-  const [saved, setSaved] = useState<{ result: Summary } | null | "missing">(null);
+  const [saved, setSaved] = useState<{ result: Summary; mode: string } | null | "missing">(null);
+  const router = useRouter();
 
   useEffect(() => {
     if (!room.gone) return;
-    auctionApi.get(code).then((r) => setSaved(r.result ? { result: r.result } : "missing")).catch(() => setSaved("missing"));
+    auctionApi.get(code).then((r) => setSaved(r.result ? { result: r.result, mode: r.mode } : "missing")).catch(() => setSaved("missing"));
   }, [room.gone, code]);
 
+  // Skip-to-the-season rooms have no auction to look back on: once the host starts, go to the season.
+  const squadsOver = (room.state?.mode === "squads" && room.state.phase === "ended")
+    || (saved !== null && saved !== "missing" && saved.mode === "squads");
+  useEffect(() => {
+    if (squadsOver) router.replace(`/auction/${code}/season`);
+  }, [squadsOver, code, router]);
   useAuctionSound(room.gone ? null : room.state);
+
+  if (squadsOver) return <Centered>Off to the season…</Centered>;
 
   if (room.gone) {
     if (saved === null) return <Centered>Looking for room {code}…</Centered>;
@@ -92,6 +102,9 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
   const [joinError, setJoinError] = useState<string | null>(null);
   const seated = !!s.you;
   const canJoin = !seated && open > 0;
+  const squads = s.mode === "squads";
+  const [viewing, setViewing] = useState<string | null>(null);
+  const shown = s.franchises.find((f) => f.id === (viewing ?? s.you)) ?? s.franchises[0];
 
   async function join(franchise?: string) {
     setJoinError(null);
@@ -107,7 +120,10 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
   return (
     <div className="space-y-10">
       <div>
-        <div className="label mb-2">{s.mode_name} · {s.franchises.length} franchises · {s.total} players · {s.speed} clock</div>
+        <div className="label mb-2">
+          {squads ? `${s.mode_name} · ${s.franchises.length} franchises · no auction, straight to the season`
+            : `${s.mode_name} · ${s.franchises.length} franchises · ${s.total} players · ${s.speed} clock`}
+        </div>
         <h1 className="font-display text-5xl leading-[0.9] font-black uppercase sm:text-7xl">
           Room <span className="font-mono tracking-[0.15em] text-signal">{s.code}</span>
         </h1>
@@ -118,16 +134,26 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
         <section className="space-y-3">
           <div className="flex items-baseline justify-between gap-3">
             <div className="label">Franchises</div>
-            {(seated || canJoin) && <span className="font-mono text-[11px] text-muted-foreground">Pick the team you want to run</span>}
+            {(seated || canJoin) && <span className="font-mono text-[11px] text-muted-foreground">
+              {squads ? "Tap a team to see its squad, Take to run it" : "Pick the team you want to run"}</span>}
           </div>
           <ul className="divide-y border-y">
             {s.franchises.map((f) => {
               const mine = f.id === s.you;
               const free = !f.owner;            // a bot or an empty friend's seat
               return (
-                <li key={f.id} className={cn("flex items-center gap-3 py-2.5", mine && "bg-signal/10")}>
+                <li key={f.id} className={cn("flex items-center gap-3 py-2.5", mine && "bg-signal/10",
+                  squads && f.id === shown.id && "outline-1 -outline-offset-1 outline-foreground/40")}>
                   <TeamTag id={f.id} />
-                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                  {squads ? (
+                    <button type="button" onClick={() => setViewing(f.id)} aria-pressed={f.id === shown.id}
+                      className="min-w-0 flex-1 truncate text-left hover:underline">{f.name}</button>
+                  ) : <span className="min-w-0 flex-1 truncate">{f.name}</span>}
+                  {squads && (
+                    <span className="hidden font-mono text-[11px] text-muted-foreground tnum sm:inline">
+                      {f.size} players · {f.overseas} OS
+                    </span>
+                  )}
                   {s.mode === "mini" && (
                     <span className="hidden font-mono text-[11px] text-muted-foreground tnum sm:inline" title="Purse left after retentions · retained players · overseas">
                       {money(f.purse)} · {f.size} kept · {f.overseas} OS
@@ -151,7 +177,7 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
         <section className="space-y-5">
           {canJoin && (
             <form onSubmit={(e) => { e.preventDefault(); join(); }} className="space-y-2 border-l-2 border-signal pl-4">
-              <div className="label">Join this auction</div>
+              <div className="label">Join this {squads ? "season" : "auction"}</div>
               <div className="flex gap-2">
                 <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder="Your name" className="h-10" />
                 <Button type="submit" className="h-10">Join</Button>
@@ -165,12 +191,12 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
             <div className="space-y-2">
               <div className="label">Invite {open === 1 ? "a friend" : `${open} friends`}</div>
               <ShareBox path={`/auction/${s.code}`} />
-              <p className="font-mono text-[11px] text-muted-foreground">They open the link (or enter code {s.code}) and pick a franchise. Open seats nobody takes become bots when the auction starts.</p>
+              <p className="font-mono text-[11px] text-muted-foreground">They open the link (or enter code {s.code}) and pick a franchise. Open seats nobody takes become bots when the {squads ? "season" : "auction"} starts.</p>
             </div>
           )}
           {s.host ? (
             <Button size="lg" onClick={() => send({ type: "start" })} className="h-12 w-full font-mono uppercase sm:w-auto">
-              <GavelIcon weight="fill" />Start the auction
+              {squads ? <><TrophyIcon weight="fill" />Start the season</> : <><GavelIcon weight="fill" />Start the auction</>}
             </Button>
           ) : seated ? (
             <p className="text-sm text-muted-foreground">Waiting for the host to start.</p>
@@ -178,8 +204,72 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
           {error && <p className="text-sm text-destructive">{error}</p>}
         </section>
       </div>
+
+      {squads && shown && <SquadSheet f={shown} players={s.players} you={shown.id === s.you}
+        take={!shown.owner && (seated || canJoin) ? () => (seated ? send({ type: "choose", franchise: shown.id }) : join(shown.id)) : null} />}
     </div>
   );
+}
+
+/** A real squad laid out as a team sheet, by role: who's overseas, who keeps wicket,
+ * and recent T20 form, so you can choose which side to run. */
+function SquadSheet({ f, players, you, take }: {
+  f: FranchiseView; players: Record<string, PoolPlayer>; you: boolean; take: (() => void) | null;
+}) {
+  const squad = f.squad.map((x) => ({ ...x, p: players[x.id] })).filter((x) => x.p);
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="label">Squad · IPL 2026</div>
+          <h2 className="mt-1 font-display text-3xl font-black uppercase">
+            {f.name}{you && <span className="ml-3 align-middle font-mono text-xs text-signal normal-case">your team</span>}
+          </h2>
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground tnum">
+            {f.size} players · {f.overseas} overseas · {ROLE_ORDER.map((r) => `${f.roles[r] ?? 0} ${ROLE_LABEL[r].toLowerCase()}${(f.roles[r] ?? 0) === 1 ? "" : "s"}`).join(" · ")}
+          </p>
+        </div>
+        {take && <Button variant="outline" onClick={take} className="font-mono text-xs uppercase">Take {f.id}</Button>}
+      </div>
+      <div className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2 xl:grid-cols-4">
+        {ROLE_ORDER.map((r) => {
+          const group = squad.filter((x) => x.p.role === r).sort((a, b) => b.price - a.price);
+          return (
+            <div key={r} className="bg-card p-4">
+              <div className="label mb-2">{ROLE_LABEL[r]}s · {group.length}</div>
+              <ul className="space-y-2">
+                {group.map(({ id, price, p }) => (
+                  <li key={id} className="text-sm">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 truncate">
+                        {p.record === false ? p.name : <Link href={`/players/${id}?format=IPL`} className="hover:underline">{p.name}</Link>}
+                        {p.overseas && <span className="ml-1.5 font-mono text-[9px] text-signal">OS</span>}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground tnum">{money(price)}</span>
+                    </div>
+                    <div className="font-mono text-[10px] text-muted-foreground tnum">{formLine(p)}</div>
+                  </li>
+                ))}
+                {!group.length && <li className="text-xs text-muted-foreground">None</li>}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      <p className="font-mono text-[11px] text-muted-foreground">
+        Retained players and the buys from the 16 December 2025 auction, at what they cost. Form: T20 cricket in the two seasons before it.
+      </p>
+    </section>
+  );
+}
+
+function formLine(p: PoolPlayer): string {
+  const f = p.form;
+  if (p.record === false || !f.matches) return "no ball-by-ball record";
+  const bat = f.runs ? `${f.runs} run${f.runs === 1 ? "" : "s"}${f.bat_sr ? ` @ ${f.bat_sr.toFixed(0)}` : ""}` : null;
+  const bowl = f.wickets ? `${f.wickets} wkt${f.wickets === 1 ? "" : "s"}${f.econ ? ` @ ${f.econ.toFixed(2)}` : ""}` : null;
+  const order = p.role === "BOWL" ? [bowl, bat] : [bat, bowl];
+  return [`${f.matches} m`, ...order.filter(Boolean)].join(" · ");
 }
 
 // ---------------------------------------------------------------- live

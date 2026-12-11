@@ -6,6 +6,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_URL, type Role } from "@/lib/api";
 
+/** mega: empty squads, every recent IPL player; mini: the real 2026 auction replayed;
+ * squads: no auction, the real 2026 squads straight into the season. */
+export type Mode = "mega" | "mini" | "squads";
+
 export interface PoolPlayer {
   id: string;
   name: string;
@@ -56,7 +60,7 @@ export interface RoomState {
   type: "state";
   server_now: number;
   code: string;
-  mode: "mega" | "mini";
+  mode: Mode;
   mode_name: string;
   phase: "lobby" | "live" | "ended";
   speed: "normal" | "fast";
@@ -118,7 +122,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export interface Seat { code: string; token: string; franchise: string }
 
 export const auctionApi = {
-  create: (b: { nickname: string; teams: number; humans: number; speed: "normal" | "fast"; mode: "mega" | "mini" }) =>
+  create: (b: { nickname: string; teams: number; humans: number; speed: "normal" | "fast"; mode: Mode }) =>
     call<Seat>("/rooms", { method: "POST", body: JSON.stringify(b) }),
   join: (code: string, nickname: string, franchise?: string) =>
     call<Seat>(`/rooms/${encodeURIComponent(code)}/join`, { method: "POST", body: JSON.stringify({ nickname, franchise }) }),

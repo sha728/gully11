@@ -1,5 +1,8 @@
 # Deploying the dev site
 
+> **Moving to our own server:** the API and database are moving from Render and Neon
+> to a free Oracle Cloud server. Setup and day-to-day steps: [deploy/README.md](../deploy/README.md).
+
 | Part | Where | Plan | Address |
 | --- | --- | --- | --- |
 | Web (Next.js) | Vercel, project root `web/` | Hobby (free) | `https://gully11-dev.vercel.app` |

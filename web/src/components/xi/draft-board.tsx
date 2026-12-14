@@ -175,7 +175,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
               {moving ? "tap a highlighted spot" : "tap a player to move"}
             </span>
           </div>
-          <ol className="divide-y border-y">
+          <ol className="surface divide-y border-y">
             {d.lineup.map((pos) => {
               const p = pos.player;
               const origin = pos.spin ? d.spins[pos.spin - 1] : null;
@@ -304,7 +304,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                 <span className="label normal-case tracking-normal">Figures from that era; legends show career totals</span>
               </div>
               <div className="overflow-x-auto border-y">
-                <table className="w-full text-sm">
+                <table className="surface w-full text-sm">
                   <thead>
                     <tr className="border-b text-left">
                       <th className="label h-9 px-1 sm:px-2 font-normal">Player</th>

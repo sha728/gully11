@@ -137,7 +137,7 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
             {(seated || canJoin) && <span className="font-mono text-[11px] text-muted-foreground">
               {squads ? "Tap a team to see its squad, Take to run it" : "Pick the team you want to run"}</span>}
           </div>
-          <ul className="divide-y border-y">
+          <ul className="surface divide-y border-y">
             {s.franchises.map((f) => {
               const mine = f.id === s.you;
               const free = !f.owner;            // a bot or an empty friend's seat
@@ -396,7 +396,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           <section className="space-y-2">
             <div className="label">Bidding</div>
-            <ol className="divide-y border-y font-mono text-xs">
+            <ol className="surface divide-y border-y font-mono text-xs">
               {lot.bids.length === 0 && <li className="py-2 text-muted-foreground">Nobody has bid yet.</li>}
               {[...lot.bids].reverse().map((b, i) => (
                 <li key={`${b.at}-${b.franchise}`} className={cn("flex justify-between py-1.5", i === 0 && "font-semibold")}>
@@ -407,7 +407,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
           </section>
           <section className="space-y-2">
             <div className="label">The draw</div>
-            <ul className="divide-y border-y text-xs">
+            <ul className="surface divide-y border-y text-xs">
               <li className="flex justify-between gap-2 py-1.5">
                 <span>Still to come in {lot.set_label}</span>
                 <span className="font-mono tnum">{s.draw.left_in_set}</span>
@@ -450,7 +450,7 @@ function Franchises({ s }: { s: RoomState }) {
   return (
     <section className="space-y-2">
       <div className="label">Franchises</div>
-      <table className="w-full text-xs">
+      <table className="surface w-full text-xs">
         <thead>
           <tr className="font-mono text-[10px] text-muted-foreground uppercase">
             <th className="py-1 text-left font-normal">Team</th><th className="text-right font-normal">Purse</th>
@@ -491,7 +491,7 @@ function MySquad({ s, me }: { s: RoomState; me: FranchiseView }) {
         return (
           <div key={r}>
             <div className="font-mono text-[10px] text-muted-foreground uppercase">{ROLE_LABEL[r as Role]}s · {group.length}</div>
-            <ul className="divide-y border-y text-xs">
+            <ul className="surface divide-y border-y text-xs">
               {group.map((x) => (
                 <li key={x.id} className="flex justify-between gap-2 py-1">
                   <span className="truncate">{x.p.name}{x.p.overseas ? <span className="ml-1 font-mono text-[9px] text-signal">OS</span> : null}</span>
@@ -591,7 +591,7 @@ function Reality({ rows, you }: { rows: NonNullable<Summary["reality"]>; you: st
         )}
       </div>
       <div className="overflow-x-auto border-y">
-        <table className="w-full text-xs">
+        <table className="surface w-full text-xs">
           <thead>
             <tr className="font-mono text-[10px] text-muted-foreground uppercase">
               <th className="py-1.5 text-left font-normal">Player</th>

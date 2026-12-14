@@ -6,6 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { fmt, IMPACT_KEYS, overs, type Metric, type Ranks, type SplitKind, type SplitRow, type Splits } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Hint } from "@/components/hint";
+import { METRIC_HELP } from "@/components/player/metrics";
 
 export type Side = "bat" | "bowl";
 
@@ -351,9 +353,9 @@ function CellGroup({ r, side, cols, win, tone }: {
 }
 
 /** What Wins added and Impact mean, in a sentence each. */
-export function ImpactNote() {
+export function ImpactNote({ className }: { className?: string }) {
   return (
-    <div className="mt-5 max-w-3xl space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+    <div className={cn("mt-5 max-w-3xl space-y-1.5 text-xs leading-relaxed text-muted-foreground", className)}>
       <p>
         <span className="text-foreground">Wins added</span> adds up how much every ball moved their side&apos;s
         chance of winning: a 30 that takes a chase from 40% to 70% is worth 0.3 of a win; a quick 30 when the
@@ -402,7 +404,10 @@ function RankItem({ m }: { m: Metric }) {
   return (
     <li>
       <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-        <span>{m.label}{!m.higher_is_better && <span className="text-muted-foreground"> ↓</span>}</span>
+        <span>
+          {METRIC_HELP[m.key] ? <Hint text={METRIC_HELP[m.key]}>{m.label}</Hint> : m.label}
+          {!m.higher_is_better && <span className="text-muted-foreground"> ↓</span>}
+        </span>
         <span className="font-mono text-xs tnum">
           <span className="text-muted-foreground">
             {m.value == null ? "–" : `${IMPACT_KEYS.has(m.key) && m.value > 0 ? "+" : ""}${fmt(m.value, 2)}`}

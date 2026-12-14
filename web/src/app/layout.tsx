@@ -1,6 +1,7 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import Link from "next/link";
 import { InstallApp } from "@/components/install-app";
 import { SearchPaletteProvider } from "@/components/search-palette";
 import { SiteHeader, Wordmark } from "@/components/site-header";
@@ -26,6 +27,12 @@ const mono = localFont({
   src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
   weight: "100 800", variable: "--font-jetbrains",
 });
+
+// Footer columns: the stats side and the games side of the site.
+const FOOTER = [
+  { title: "Stats", links: [["/players", "Players"], ["/compare", "Head to head"], ["/venues", "Grounds"], ["/methodology", "How the numbers work"]] },
+  { title: "Games", links: [["/xi", "XI Builder"], ["/xi/leaderboard", "Today's XI"], ["/auction", "Auction"], ["/auction?mode=squads", "Season"]] },
+] as const;
 
 // Hosted on free plans, the API sleeps when idle and takes about a minute to wake:
 // let server-rendered pages wait for it (60 s is Vercel Hobby's ceiling).
@@ -72,19 +79,33 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <SearchPaletteProvider>
             <SiteHeader />
             <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6">{children}</main>
-            <footer className="border-t">
-              <div className="mx-auto grid grid-cols-1 max-w-7xl gap-6 px-4 py-10 sm:px-6 md:grid-cols-[auto_1fr]">
-                <div className="space-y-3">
+            <footer className="border-t bg-background">
+              <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_2.4fr]">
+                <div className="col-span-2 space-y-3 md:col-span-1">
                   <Wordmark />
+                  <p className="text-sm text-muted-foreground">Cricket stats, ball by ball, and games.</p>
                   <InstallApp />
                 </div>
-                <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground md:justify-self-end md:text-right">
-                  Ball-by-ball data from <a className="underline underline-offset-2 hover:text-foreground" href="https://cricsheet.org/">Cricsheet</a>{" "}
-                  (<a className="underline underline-offset-2 hover:text-foreground" href="https://cricsheet.org/licensing/">ODC-BY</a>):
-                  men&apos;s Tests from Dec 2001, ODIs from 2002, T20Is from 2005 and every IPL match; women&apos;s ODIs from 2007, T20Is from 2009 and every WPL match. A few older
-                  internationals are missing, so some career totals sit below the official ones. Names from
-                  Wikidata (CC0); player details from Wikipedia (CC BY-SA 4.0).
-                </p>
+                {FOOTER.map((col) => (
+                  <nav key={col.title} aria-label={col.title}>
+                    <div className="label mb-3">{col.title}</div>
+                    <ul className="space-y-2 text-sm">
+                      {col.links.map(([href, text]) => (
+                        <li key={href}><Link href={href} className="hover:text-signal">{text}</Link></li>
+                      ))}
+                    </ul>
+                  </nav>
+                ))}
+                <div className="col-span-2 md:col-span-1">
+                  <div className="label mb-3">The data</div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    Ball-by-ball data from <a className="text-foreground underline underline-offset-2 hover:text-signal" href="https://cricsheet.org/">Cricsheet</a>{" "}
+                    (<a className="underline underline-offset-2 hover:text-signal" href="https://cricsheet.org/licensing/">ODC-BY</a>):
+                    men&apos;s Tests from Dec 2001, ODIs from 2002, T20Is from 2005 and every IPL match; women&apos;s ODIs from 2007,
+                    T20Is from 2009 and every WPL match. A few older internationals are missing, so some career totals sit below
+                    the official ones. Names from Wikidata (CC0); player details from Wikipedia (CC BY-SA 4.0).
+                  </p>
+                </div>
               </div>
             </footer>
           </SearchPaletteProvider>

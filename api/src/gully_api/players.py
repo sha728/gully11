@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from . import matchups as mu
 from .db import get_conn
+from .xi.service import IPL_ALIASES
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -66,8 +67,27 @@ class Player(BaseModel):
     source: str
 
 
+class Portrait(BaseModel):
+    """A freely licensed photo on Wikimedia Commons and the credit it must carry."""
+    file: str
+    author: str
+    licence: str
+    licence_url: str | None
+
+
+class TeamSpan(BaseModel):
+    """A side they played for in a format, and when."""
+    format: str
+    team: str
+    first: str
+    last: str
+    matches: int
+
+
 class PlayerProfile(BaseModel):
     player: Player
+    portrait: Portrait | None = None
+    teams: list[TeamSpan] = []
     formats: list[dict[str, Any]]
     seasons: list[dict[str, Any]]
     phases: list[dict[str, Any]]
@@ -194,9 +214,23 @@ def get_player(
         params,
     ).fetchall()
 
+    # Photo: only once `gully-pipeline portraits` has made the table.
+    portrait = None
+    if conn.execute("SELECT to_regclass('player_portraits') IS NOT NULL AS ok").fetchone()["ok"]:
+        portrait = conn.execute(
+            "SELECT file, author, licence, licence_url FROM player_portraits WHERE player_id = %s",
+            (player_id,)).fetchone()
+    # Sides they played for, most matches first: who they are, in a line.
+    teams = conn.execute(
+        "SELECT format, team, min(season) AS first, max(season) AS last, sum(matches)::int AS matches "
+        "FROM player_teams WHERE player_id = %s GROUP BY format, team ORDER BY matches DESC",
+        (player_id,)).fetchall()
+
     strip = lambda rows: [{k: v for k, v in r.items() if k != "player_id"} for r in rows]  # noqa: E731
     return PlayerProfile(
         player=Player(**player),
+        portrait=Portrait(**portrait) if portrait else None,
+        teams=merge_renamed(teams),
         formats=strip(formats),
         seasons=strip(seasons),
         phases=strip(phases),
@@ -204,6 +238,21 @@ def get_player(
         venues=strip(venues),
         matchups=mu.for_player(conn, player_id),
     )
+
+
+def merge_renamed(rows: list[dict[str, Any]]) -> list[TeamSpan]:
+    """One line per franchise: Royal Challengers Bangalore and Bengaluru are one
+    side, under today's name."""
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in rows:
+        key = (r["format"], IPL_ALIASES.get(r["team"], r["team"]))
+        m = merged.get(key)
+        if m is None:
+            merged[key] = {**r, "team": key[1]}
+        else:
+            m["first"], m["last"] = min(m["first"], r["first"]), max(m["last"], r["last"])
+            m["matches"] += r["matches"]
+    return [TeamSpan(**m) for m in sorted(merged.values(), key=lambda m: -m["matches"])]
 
 
 # Phase columns shown to users (the exp_*/lexp_* columns are simulator inputs).

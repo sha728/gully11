@@ -1,6 +1,6 @@
 "use client";
 
-import { MagnifyingGlassIcon, MapPinIcon, ScalesIcon, UserIcon } from "@phosphor-icons/react";
+import { ClockCounterClockwiseIcon, MagnifyingGlassIcon, MapPinIcon, ScalesIcon, UserIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
@@ -60,6 +60,36 @@ export function useLookup(q: string, withVenues = true, gender?: Gender) {
   return { players, venues, loading };
 }
 
+/** The part of a name that matches what was typed, marked. */
+export function Mark({ text, q }: { text: string; q: string }) {
+  const term = q.trim();
+  const at = term.length >= 2 ? text.toLowerCase().indexOf(term.toLowerCase()) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="bg-transparent text-signal">{text.slice(at, at + term.length)}</mark>
+      {text.slice(at + term.length)}
+    </>
+  );
+}
+
+// Recent picks from the palette, newest first; kept in this browser only.
+type Recent = { href: string; label: string; meta: string; kind: "player" | "venue" };
+const RECENT_KEY = "gully_recent";
+function readRecent(): Recent[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]").slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+function remember(r: Recent) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([r, ...readRecent().filter((x) => x.href !== r.href)].slice(0, 5)));
+  } catch { /* private mode: no history */ }
+}
+
 export function playerMeta(p: PlayerSummary) {
   return [p.full_name && p.full_name !== p.name ? p.name : null, p.country, ROLE_LABEL[p.role],
     p.era_start ? `${p.era_start}–${p.era_end}` : null].filter(Boolean).join(" · ");
@@ -70,6 +100,10 @@ export function SearchPaletteProvider({ children }: { children: React.ReactNode 
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const { players, venues, loading } = useLookup(q);
+  const [recent, setRecent] = useState<Recent[]>([]);
+  useEffect(() => {
+    if (open) setRecent(readRecent());
+  }, [open]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -99,20 +133,39 @@ export function SearchPaletteProvider({ children }: { children: React.ReactNode 
         <CommandInput value={q} onValueChange={setQ} placeholder="Player or ground — try “Rohit”, “Lord’s”" />
         <CommandList className="max-h-[60vh]">
           {q.trim().length < 2 ? (
+            <>
+            {recent.length > 0 && (
+              <>
+                <CommandGroup heading="Recent">
+                  {recent.map((r) => (
+                    <CommandItem key={r.href} value={`r-${r.href}`} onSelect={() => go(r.href)}>
+                      <ClockCounterClockwiseIcon />
+                      <span className="font-medium">{r.label}</span>
+                      <span className="flex-1 truncate text-right text-muted-foreground">{r.meta}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+                <CommandSeparator />
+              </>
+            )}
             <CommandGroup heading="Jump to">
               <CommandItem value="all-players" onSelect={() => go("/players")}><UserIcon />All players</CommandItem>
               <CommandItem value="compare" onSelect={() => go("/compare")}><ScalesIcon />Compare two players</CommandItem>
               <CommandItem value="venues" onSelect={() => go("/venues")}><MapPinIcon />Grounds</CommandItem>
             </CommandGroup>
+            </>
           ) : (
             <>
               <CommandEmpty>{loading ? "Looking…" : "Nobody by that name. Try a surname."}</CommandEmpty>
               {players.length > 0 && (
                 <CommandGroup heading="Players">
                   {players.map((p) => (
-                    <CommandItem key={p.id} value={`p-${p.id}`} onSelect={() => go(`/players/${p.id}`)}>
+                    <CommandItem key={p.id} value={`p-${p.id}`} onSelect={() => {
+                      remember({ href: `/players/${p.id}`, label: displayName(p), meta: playerMeta(p), kind: "player" });
+                      go(`/players/${p.id}`);
+                    }}>
                       <UserIcon />
-                      <span className="font-medium">{displayName(p)}</span>
+                      <span className="font-medium"><Mark text={displayName(p)} q={q} /></span>
                       <span className="flex-1 truncate text-right text-muted-foreground">{playerMeta(p)}</span>
                     </CommandItem>
                   ))}
@@ -123,9 +176,12 @@ export function SearchPaletteProvider({ children }: { children: React.ReactNode 
                   <CommandSeparator />
                   <CommandGroup heading="Grounds">
                     {venues.map((v) => (
-                      <CommandItem key={v.id} value={`v-${v.id}`} onSelect={() => go(`/venues/${v.id}`)}>
+                      <CommandItem key={v.id} value={`v-${v.id}`} onSelect={() => {
+                        remember({ href: `/venues/${v.id}`, label: v.name, meta: `${v.city ?? ""} · ${v.matches} matches`, kind: "venue" });
+                        go(`/venues/${v.id}`);
+                      }}>
                         <MapPinIcon />
-                        <span className="font-medium">{v.name}</span>
+                        <span className="font-medium"><Mark text={v.name} q={q} /></span>
                         <span className="flex-1 truncate text-right text-muted-foreground">{v.city} · {v.matches} matches</span>
                       </CommandItem>
                     ))}

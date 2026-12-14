@@ -98,3 +98,17 @@ CREATE INDEX IF NOT EXISTS xi_daily_entries_board ON xi_daily_entries (format, d
 -- Bowling choices when you captain a T20 series over by over:
 -- {"<match>": {"<innings>:<over>": player id or "auto", "rest": "auto" once you sim the rest}}.
 ALTER TABLE xi_drafts ADD COLUMN IF NOT EXISTS bowling jsonb;
+
+-- "Report a data issue" from player and ground pages. Read by hand; nothing on the
+-- site changes until a fix lands in the pipeline. No names or emails: the sender is
+-- a salted hash of their address, kept only to rate-limit.
+CREATE TABLE IF NOT EXISTS data_reports (
+    id          bigserial PRIMARY KEY,
+    page        text NOT NULL,              -- /players/<id> or /venues/<id>, with ?format=
+    kind        text NOT NULL,              -- wrong_figure / missing / name / photo / other
+    message     text NOT NULL,
+    sender      text NOT NULL,              -- sha256(secret + IP), truncated
+    status      text NOT NULL DEFAULT 'open',
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS data_reports_sender ON data_reports (sender, created_at);

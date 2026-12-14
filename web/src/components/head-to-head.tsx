@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SortTable } from "@/components/sort-table";
 import { fmt, type Format, type Meeting } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -37,39 +37,30 @@ function Stat({ label, value, big }: { label: string; value: string; big?: boole
   );
 }
 
-/** A short list of opponents: the other player, then balls, runs, outs and strike rate. */
+/** A short list of opponents: the other player, then balls, runs, outs and strike rate. Sortable. */
 export function RivalTable({ rows, side, format }: { rows: Meeting[]; side: "bat" | "bowl"; format: Format }) {
   // side = the role of the player whose page this is; the other one is listed.
   return (
-    <div className="border-y">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="label h-9">{side === "bat" ? "Bowler" : "Batter"}</TableHead>
-            <TableHead className="label h-9 text-right">Balls</TableHead>
-            <TableHead className="label h-9 text-right">Runs</TableHead>
-            <TableHead className="label h-9 text-right">Outs</TableHead>
-            <TableHead className="label h-9 text-right">SR</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className="font-mono tnum">
-          {rows.map((m) => {
-            const id = side === "bat" ? m.bowler_id : m.batter_id;
-            const name = side === "bat" ? m.bowler : m.batter;
-            return (
-              <TableRow key={id}>
-                <TableCell className="max-w-48 truncate font-sans">
-                  <Link href={`/players/${id}?format=${format}`} className="font-medium hover:text-signal">{name}</Link>
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground">{fmt(m.balls)}</TableCell>
-                <TableCell className="text-right">{fmt(m.runs)}</TableCell>
-                <TableCell className="text-right font-semibold">{fmt(m.outs)}</TableCell>
-                <TableCell className="text-right">{fmt(m.strike_rate, 1)}</TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+    <SortTable
+      cols={[
+        { label: side === "bat" ? "Bowler" : "Batter", cell: "max-w-48 truncate font-sans" },
+        { label: "Balls", numeric: true, cell: "text-muted-foreground" },
+        { label: "Runs", numeric: true },
+        { label: "Outs", numeric: true, title: "Times dismissed" },
+        { label: "SR", numeric: true, title: "Runs per 100 balls" },
+      ]}
+      rows={rows.map((m) => {
+        const id = side === "bat" ? m.bowler_id : m.batter_id;
+        const name = side === "bat" ? m.bowler : m.batter;
+        return {
+          id,
+          cells: [
+            <Link key="n" href={`/players/${id}?format=${format}`} className="font-medium hover:text-signal">{name}</Link>,
+            fmt(m.balls), fmt(m.runs), fmt(m.outs), fmt(m.strike_rate, 1),
+          ],
+          values: [name, m.balls, m.runs, m.outs, m.strike_rate],
+        };
+      })}
+    />
   );
 }

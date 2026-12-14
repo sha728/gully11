@@ -24,7 +24,7 @@
   --secondary: oklch(0.925 0.014 85);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.93 0.012 85);
-  --muted-foreground: oklch(0.48 0.015 70);
+  --muted-foreground: oklch(0.43 0.015 70);    /* 7:1 on paper */
   --accent: oklch(0.925 0.014 85);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.55 0.21 27);
@@ -65,11 +65,11 @@
   --secondary: oklch(0.24 0.01 150);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.23 0.01 150);
-  --muted-foreground: oklch(0.68 0.012 85);
+  --muted-foreground: oklch(0.75 0.012 85);    /* 7:1 on night */
   --accent: oklch(0.25 0.012 150);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.66 0.19 27);
-  --border: oklch(0.93 0.012 85 / 11%);
+  --border: oklch(0.93 0.012 85 / 14%);
   --input: oklch(0.93 0.012 85 / 16%);
   --ring: oklch(0.68 0.19 27);
 
@@ -139,6 +139,10 @@
   }
   html.dark {
     color-scheme: dark;
+  }
+  /* Jumps to an anchor land below the sticky header, not under it. */
+  html {
+    scroll-padding-top: 5rem;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -261,6 +265,45 @@ html:not(.dark) .stadium-art { filter: saturate(1.3) contrast(1.05) blur(3px); }
     color-mix(in oklch, var(--background) 78%, transparent) 0%,
     color-mix(in oklch, var(--background) 48%, transparent) 55%,
     color-mix(in oklch, var(--background) 52%, transparent) 100%);
+}
+
+/* Stats pages: the ground recedes to a dim, soft blur behind near-solid paper or
+   night, so numbers sit on a calm surface (the games keep the full view above). */
+.stadium[data-mood="analytics"] .stadium-art { filter: blur(6px) saturate(0.7); }
+html:not(.dark) .stadium[data-mood="analytics"] .stadium-art { filter: blur(6px) saturate(0.8); }
+.stadium[data-mood="analytics"] .stadium-veil {
+  background: linear-gradient(to bottom,
+    color-mix(in oklch, var(--background) 93%, transparent) 0%,
+    color-mix(in oklch, var(--background) 86%, transparent) 60%,
+    color-mix(in oklch, var(--background) 90%, transparent) 100%);
+}
+.dark .stadium[data-mood="analytics"] .stadium-veil {
+  background: linear-gradient(to bottom,
+    color-mix(in oklch, var(--background) 92%, transparent) 0%,
+    color-mix(in oklch, var(--background) 80%, transparent) 55%,
+    color-mix(in oklch, var(--background) 86%, transparent) 100%);
+}
+
+/* Games: the stands and floodlights stay, the bright middle of the ground (where
+   scorecards and results sit) is calmed. */
+.stadium[data-mood="game"] .stadium-art { filter: blur(2px); }
+html:not(.dark) .stadium[data-mood="game"] .stadium-art { filter: saturate(1.2) blur(3px); }
+.stadium[data-mood="game"] .stadium-veil {
+  background: linear-gradient(to bottom,
+    color-mix(in oklch, var(--background) 86%, transparent) 0%,
+    color-mix(in oklch, var(--background) 72%, transparent) 50%,
+    color-mix(in oklch, var(--background) 78%, transparent) 100%);
+}
+.dark .stadium[data-mood="game"] .stadium-veil {
+  background: linear-gradient(to bottom,
+    color-mix(in oklch, var(--background) 80%, transparent) 0%,
+    color-mix(in oklch, var(--background) 64%, transparent) 50%,
+    color-mix(in oklch, var(--background) 72%, transparent) 100%);
+}
+
+/* A solid panel for tables and charts, whatever the backdrop behind it. */
+@layer components {
+  .surface { background: var(--card); }
 }
 
 /* The spinning ball (components/spinning-ball.tsx): 36 frames in a 6x6 sheet. */

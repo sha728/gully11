@@ -73,4 +73,68 @@ def load(db_path: Path, url: str) -> dict[str, int]:
                 counts[table] = n
             cur.execute("ANALYZE")
         pg.commit()
+    counts["player_portraits"] = load_portraits(url)
+    counts["data_coverage"] = load_coverage(db_path, url)
     return counts
+
+
+def load_coverage(db_path: Path, url: str, parquet: Path = PIPELINE_ROOT / "data" / "parquet" / "all") -> int:
+    """What the records cover, for the methodology page: matches and first/last
+    match date per format, and when this load ran. Replaced whole."""
+    matches = parquet / "matches.parquet"
+    if not matches.exists():
+        return 0
+    with duckdb.connect(str(db_path), read_only=True) as duck:
+        rows = duck.execute(f"""
+            SELECT f.format, count(DISTINCT f.match_id)::INT, min(m.start_date), max(m.start_date)
+            FROM match_formats f JOIN read_parquet('{matches.as_posix()}') m USING (match_id)
+            GROUP BY f.format ORDER BY f.format""").fetchall()
+    with psycopg.connect(url) as pg, pg.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS data_coverage (
+                format     text PRIMARY KEY,
+                matches    integer NOT NULL,
+                first_date date,
+                last_date  date,
+                loaded_at  timestamptz NOT NULL DEFAULT now()
+            )""")
+        cur.execute("DELETE FROM data_coverage")
+        cur.executemany("INSERT INTO data_coverage (format, matches, first_date, last_date) VALUES (%s, %s, %s, %s)", rows)
+        pg.commit()
+    return len(rows)
+
+
+PORTRAITS_CSV = PIPELINE_ROOT / "reference" / "player_portraits.csv"
+
+
+def load_portraits(url: str, csv_path: Path = PORTRAITS_CSV) -> int:
+    """reference/player_portraits.csv (`gully-pipeline portraits`) into Postgres,
+    matched to players by ESPNcricinfo id. Replaced whole; optional."""
+    import csv
+    if not csv_path.exists():
+        return 0
+    with csv_path.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    with psycopg.connect(url) as pg, pg.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS player_portraits (
+                player_id   text PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+                file        text NOT NULL,
+                author      text NOT NULL,
+                licence     text NOT NULL,
+                licence_url text
+            );
+            CREATE TEMP TABLE pp (cricinfo_id text, file text, author text, licence text, licence_url text) ON COMMIT DROP;
+        """)
+        with cur.copy("COPY pp (cricinfo_id, file, author, licence, licence_url) FROM STDIN") as copy:
+            for r in rows:
+                copy.write_row((r["cricinfo_id"], r["file"], r["author"], r["licence"], r["licence_url"] or None))
+        cur.execute("DELETE FROM player_portraits")
+        cur.execute("""
+            INSERT INTO player_portraits (player_id, file, author, licence, licence_url)
+            SELECT DISTINCT ON (p.id) p.id, pp.file, pp.author, pp.licence, pp.licence_url
+            FROM pp JOIN players p ON p.cricinfo_id = pp.cricinfo_id
+            ORDER BY p.id""")
+        n = cur.rowcount
+        pg.commit()
+    return n

@@ -112,7 +112,7 @@ function EveryXi({ teams, you }: { teams: SetupTeam[]; you: string | null }) {
   return (
     <div>
       <div className="label pt-4">Every XI</div>
-      <ul className="divide-y border-y text-xs">
+      <ul className="surface divide-y border-y text-xs">
         {teams.map((t) => (
           <li key={t.id} className="py-2">
             <div className="flex justify-between gap-2">
@@ -223,7 +223,7 @@ function XiEditor({ code, team, token, onSaved, justSaved = false }: {
         {held ? <>Moving {heldName}: tap the spot {"xi" in held ? "to swap with" : "they should take"}, or tap them again to cancel.</>
           : "Tap a player, then tap where they should bat. Tap a bench player, then the player they replace."}
       </p>
-      <ol className="divide-y border-y">
+      <ol className="surface divide-y border-y">
         {xi.map((id, i) => {
           const p = byId[id];
           const isHeld = held !== null && "xi" in held && held.xi === i;
@@ -245,7 +245,7 @@ function XiEditor({ code, team, token, onSaved, justSaved = false }: {
       </ol>
       <div className="space-y-2">
         <div className="label">Bench · name up to {MAX_SUBS} substitutes ({subs.length}/{MAX_SUBS})</div>
-        <ul className="divide-y border-y">
+        <ul className="surface divide-y border-y">
           {bench.map((p) => {
             const isHeld = held !== null && "bench" in held && held.bench === p.id;
             return (
@@ -534,7 +534,7 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
         <section className="space-y-2">
           <div className="label">Points table</div>
           {/* Fixed column widths: the numbers line up under their headings. */}
-          <table className="w-full table-fixed text-sm">
+          <table className="surface w-full table-fixed text-sm">
             <colgroup>
               <col className="w-7" /><col />
               <col className="w-9" /><col className="w-9" /><col className="w-9" /><col className="w-9" />
@@ -587,7 +587,7 @@ function LatestResults({ code, matches, rows, idOf, youName }: {
   return (
     <section className="space-y-2">
       <div className="label">Latest results</div>
-      <table className="w-full table-fixed text-sm">
+      <table className="surface w-full table-fixed text-sm">
         <thead>
           <tr className="font-mono text-[10px] text-muted-foreground uppercase">
             <th className="w-12 py-1.5 text-left font-normal">#</th>
@@ -630,7 +630,7 @@ function LatestResults({ code, matches, rows, idOf, youName }: {
             <SheetHeader className="border-b">
               <SheetTitle>All results</SheetTitle>
             </SheetHeader>
-            <ol className="divide-y overflow-y-auto px-2">
+            <ol className="surface divide-y overflow-y-auto px-2">
               {[...matches].reverse().map((m) => <ResultRow key={m.match} code={code} m={m} idOf={idOf} youName={youName} />)}
             </ol>
           </SheetContent>
@@ -668,7 +668,7 @@ function Caps({ season, idOf, youName }: { season: Season; idOf: Record<string, 
   const list = (title: string, color: string, rows: CapRow[], heads: [string, string], stats: (r: CapRow) => [string, string]) => (
     <section className="space-y-2">
       <div className="label"><CrownIcon weight="fill" className="mr-1 inline" style={{ color }} />{title}{over ? "" : " · so far"}</div>
-      <table className="w-full text-sm">
+      <table className="surface w-full text-sm">
         <thead>
           <tr className="font-mono text-[10px] text-muted-foreground uppercase">
             <th className="w-6 py-1 text-left font-normal">#</th>

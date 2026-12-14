@@ -1,0 +1,8 @@
+# HTTPS for the API. Caddy gets a certificate for $API_DOMAIN from Let's Encrypt the
+# first time someone visits, and renews it by itself. Before the real domain exists,
+# API_DOMAIN can be <server-ip>.sslip.io, which points at the server with no DNS setup.
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:8000
+	header -Server
+}

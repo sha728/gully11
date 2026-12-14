@@ -7,7 +7,8 @@ export const alt = "Career numbers on Selector XI";
 
 /** The player's main format, the way the top of their page shows it. */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
-  const prof = await api<PlayerProfile>(`/players/${encodeURIComponent((await params).id)}`);
+  // Its main format is all the card needs, not every format's seasons and grounds.
+  const prof = await api<PlayerProfile>(`/players/${encodeURIComponent((await params).id)}`, { format: "main" });
   const { player } = prof;
   const main = mainFormat(prof.formats);
   const s = prof.formats.find((f) => f.format === main);

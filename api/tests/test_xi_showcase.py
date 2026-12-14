@@ -20,3 +20,13 @@ def test_renamed_franchises_merge_under_todays_name():
     out = merge_renamed(rows)
     assert [(t.team, t.first, t.last, t.matches) for t in out] == [
         ("India", "2008", "2026/27", 318), ("Royal Challengers Bengaluru", "2007/08", "2026", 282)]
+
+
+def test_profile_format_falls_back_to_the_main_one():
+    from gully_api.players import resolve_format
+    formats = [{"format": "T20", "matches": 400}, {"format": "IPL", "matches": 282}, {"format": "ODI", "matches": 318}]
+    assert resolve_format("IPL", formats) == "IPL"
+    assert resolve_format("main", formats) == "ODI"       # most matches, the T20 roll-up aside
+    assert resolve_format("Test", formats) == "ODI"       # never played: main instead
+    assert resolve_format("T20", [{"format": "T20", "matches": 5}]) == "T20"
+    assert resolve_format("main", []) is None

@@ -6,8 +6,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://gully11:gully11@localhost:5432/gully11"
     redis_url: str = "redis://localhost:6379/0"
-    cors_origins: list[str] = ["http://localhost:3000"]
-    # Any localhost port in development (the dev server may move off 3000).
+    cors_origins: list[str] = ["http://localhost:3001"]
+    # Any localhost port in development (the dev server may move off 3001).
     cors_origin_regex: str | None = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
     # Keys the XI Builder's spin draws. Set a long random value anywhere the site is
     # public; with the default, anyone with the code could compute a draw's spins.

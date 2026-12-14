@@ -110,9 +110,9 @@ export function Bar({ value, max = 100, tone = "signal", className }: {
   value: number; max?: number; tone?: "signal" | "a" | "b" | "muted"; className?: string;
 }) {
   const pct = Math.max(0, Math.min(100, (100 * value) / (max || 1)));
-  const color = { signal: "bg-signal", a: "bg-chart-1", b: "bg-chart-2", muted: "bg-muted-foreground/50" }[tone];
+  const color = { signal: "bg-signal", a: "bg-chart-1", b: "bg-chart-2", muted: "bg-foreground/45" }[tone];
   return (
-    <div className={cn("h-1.5 w-full bg-muted", className)}>
+    <div className={cn("h-1.5 w-full bg-foreground/10", className)}>
       <div className={cn("h-full", color)} style={{ width: `${pct}%` }} />
     </div>
   );

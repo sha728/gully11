@@ -61,7 +61,9 @@ export function GenderSwitch({ className, onPick }: { className?: string; onPick
     // Formats differ between the two, so the old format and players don't carry over.
     if (FOLLOWS.includes(path)) router.push(path + q);
     else if (SUBJECT.some((s) => path.startsWith(s))) router.push(path.startsWith("/venues/") ? "/venues" + q : "/players" + q);
-    // Anywhere else (the home page): stay put; search now looks on the new side.
+    // The home page: stay put, but redraw its scoreboard for the new side.
+    else if (path === "/") router.refresh();
+    // Anywhere else: stay put; search now looks on the new side.
   }
 
   return (

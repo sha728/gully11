@@ -1,4 +1,4 @@
-# Refresh the local Gully XI player data from Cricsheet.
+# Refresh the local Selector XI player data from Cricsheet.
 #
 #   .\scripts\refresh-data.ps1            # run it now
 #   .\scripts\refresh-data.ps1 -Register  # also run it every Monday at 06:00 (Windows Task Scheduler)
@@ -35,7 +35,7 @@ if ($Register) {
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
-        -Description "Refreshes the local Gully XI database from Cricsheet (scripts\refresh-data.ps1). Does not touch the live site." -Force | Out-Null
+        -Description "Refreshes the local Selector XI database from Cricsheet (scripts\refresh-data.ps1). Does not touch the live site." -Force | Out-Null
     Write-Output "Scheduled '$taskName': every Monday at 06:00, or as soon as the PC is on after that."
     return
 }
@@ -69,7 +69,7 @@ function Invoke-Step([string]$name, [string[]]$pipelineArgs) {
     Write-Log ("   done in {0:N0}s" -f ((Get-Date) - $t0).TotalSeconds)
 }
 
-Write-Log "Gully XI data refresh (log: $log)"
+Write-Log "Selector XI data refresh (log: $log)"
 
 # Local Postgres must be up for the final load; check before spending time on the rest.
 $ErrorActionPreference = "Continue"

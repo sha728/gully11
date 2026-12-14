@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests: the real web app against the real API and a loaded Postgres.
 // They start their own servers on 8010 (API) and 3010 (a production build of the
-// web app in .next-e2e), so they don't touch a dev server on 8000/3000.
+// web app in .next-e2e), so they don't touch a dev server on 8000/3001.
 //   npm run e2e            build, start both, run every test
 //   npm run e2e -- --ui    the same, in Playwright's UI
 const API_PORT = 8010;

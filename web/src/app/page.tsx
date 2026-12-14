@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Section } from "@/components/blocks";
+import { EngineShowcase, type Showcase } from "@/components/engine-showcase";
 import { GamesDock } from "@/components/games-dock";
+import { JoinRoom } from "@/components/auction/room-forms";
 import { QuickPlay } from "@/components/quick-play";
 import { SearchTrigger } from "@/components/search-palette";
 import { type Board, Scoreboard } from "@/components/scoreboard";
@@ -44,47 +46,38 @@ const MATCHUPS = [
   { href: "/compare?a=ba607b88&b=740742ef&format=IPL", a: "Kohli", b: "Rohit", f: "IPL" },
 ];
 
-// What each game asks of you, in order. Numbers follow the rules in the API
-// (xi/service.py, auction/rules.json, season/).
+// What each game asks of you, in three short steps. Numbers follow the rules in the
+// API (xi/service.py, auction/rules.json, season/).
 const HOW = [
   { kicker: "XI Builder", title: "Draft across eras", art: "xi", href: "/xi", cta: "Draft an XI",
-    line: "Build one XI from any era, then take on the all-time Greats.",
+    line: "One XI from any era, against the all-time Greats.",
     steps: [
-      "Pick Tests, ODIs, T20Is or the IPL. Each spin lands on an era and a nation (a franchise in the IPL).",
-      "Take up to four players from a spin, or pass. Eleven spins fill eleven batting slots; the keeper bats in the top six.",
-      "Play a five-match series against the Greats, ball by ball. In T20s you can captain it yourself.",
+      "Spin: each lands on an era and a nation, or an IPL franchise.",
+      "Take up to four from a spin. Eleven spins fill your XI.",
+      "Play five matches against the all-time Greats.",
     ],
-    note: "Today's XI: the same draw for everyone each day, with a leaderboard." },
+    note: "Today's XI: the same draw for everyone, with a leaderboard." },
   { kicker: "Auction", title: "Outbid the room", art: "auction", href: "/auction", cta: "Host an auction",
-    line: "Build a squad against friends, bots or both, with real IPL rules.",
+    line: "A squad against friends, bots or both, on real IPL rules.",
     steps: [
-      "Host a mega auction or replay the real 2026 one. Friends join with a six-letter code.",
-      "Bid live: ₹120 crore each in a mega auction, the real purses in the replay. Squads of 18 to 25, eight overseas at most; bots run every franchise nobody took.",
-      "Take the squad you built into a full season.",
+      "Host a mega auction or the 2026 replay. Friends join by code.",
+      "Bid live for 18 to 25 players, eight overseas at most.",
+      "Take your squad into a full season.",
     ] },
   { kicker: "Season", title: "Skip to the season", art: "season", href: "/auction?mode=squads", cta: "Play a season",
-    line: "No auction: take a real IPL 2026 squad straight into the league.",
+    line: "No auction: a real 2026 squad straight into the league.",
     steps: [
-      "Pick a franchise and its real squad.",
-      "Name your XI, captain and Impact Player before each match.",
-      "Play the league and the playoffs: watch your matches live ball by ball, or skip ahead to the table.",
+      "Pick a franchise and its real 2026 squad.",
+      "Name your XI, captain and Impact Player.",
+      "Play the league and playoffs, live or skipped.",
     ] },
 ];
 
-// How a room works, for the "Play with friends" band.
+// How hosting works, for the "Play with friends" band.
 const STEPS = [
-  { title: "Host", text: "Pick an auction or skip to the season. Say how many friends are coming.",
-    visual: <div className="font-mono text-[11px] text-muted-foreground">Mega · 2026 replay · <span className="text-foreground">Skip to the season</span></div> },
-  { title: "Share the code", text: "Friends open the link or type the code. No accounts, no sign-up.",
-    visual: <div className="font-mono text-2xl tracking-[0.25em] text-signal">KXRBTA</div> },
-  { title: "Pick and play", text: "Everyone takes a franchise. Bots run the rest; the host starts it.",
-    visual: (
-      <div className="space-y-1 font-mono text-[11px]">
-        <div className="flex justify-between"><span>RCB</span><span className="text-signal">you</span></div>
-        <div className="flex justify-between"><span>MI</span><span>your friend</span></div>
-        <div className="flex justify-between text-muted-foreground"><span>+ 8 more</span><span>bots</span></div>
-      </div>
-    ) },
+  "Pick an auction or skip straight to the season.",
+  "Share the six-letter code. No accounts, no sign-up.",
+  "Everyone takes a franchise; bots run the rest.",
 ];
 
 export default async function Home() {
@@ -97,6 +90,8 @@ export default async function Home() {
     api<SearchResult>("/players", { format: "Test", sort: "wickets", limit: 5 }),
     api<VenueSummary[]>("/venues", { limit: 6 }),
   ]);
+  // A real close finish for the match-engine section; the section stands without it.
+  const showcase = await api<Showcase>("/xi/showcase").catch(() => null);
   const boards = await scoreboards(gender, { IPL: [iplRuns, iplWkts], Test: [testRuns, testWkts] });
 
   return (
@@ -122,21 +117,21 @@ export default async function Home() {
             Look it up.<br />
             <span className="text-signal">Then play it.</span>
           </h1>
-          <p className="mt-6 max-w-lg text-base text-muted-foreground">
-            Ten million deliveries turned into player pages, head-to-heads and ground records,
-            and into a match engine: draft an XI, run an IPL auction or take a real squad
-            through a season, alone or with friends.
+          <p className="mt-6 max-w-xl text-[1.0625rem] leading-relaxed text-foreground/85">
+            Ten million deliveries turned into player pages, head-to-heads and ground records.
+            Then a match engine: draft an XI, run an IPL auction or take a real squad through a
+            season, alone or with friends.
           </p>
-          <div className="mt-8 flex flex-wrap items-start gap-3">
+          <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" variant="outline" className="h-11 font-mono uppercase">
               <Link href="/players"><MagnifyingGlassIcon />Explore the stats</Link>
             </Button>
             <QuickPlay />
           </div>
-          <div className="mt-5 max-w-xl">
+          <div className="mt-8 max-w-xl">
             <SearchTrigger size="lg" />
           </div>
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs">
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs">
             <span className="text-muted-foreground">Try</span>
             {QUICK.map((q) => (
               <Link key={q.href} href={q.href} className="underline decoration-signal/50 underline-offset-4 hover:decoration-signal">
@@ -163,22 +158,25 @@ export default async function Home() {
                 {/* eslint-disable-next-line @next/next/no-img-element -- small fixed-size render */}
                 <img src={`/art/games/${g.art}.webp`} alt="" width={96} height={96} className="-mt-2 -mr-2 size-24 shrink-0" />
               </div>
-              <ol className="flex-1 space-y-3">
+              <ol className="space-y-2.5">
                 {g.steps.map((step, i) => (
                   <li key={i} className="flex gap-3 text-sm">
-                    <span className="grid size-6 shrink-0 place-items-center bg-foreground font-mono text-[11px] font-bold text-background">{i + 1}</span>
-                    <span className="pt-0.5">{step}</span>
+                    <span className="grid size-5 shrink-0 place-items-center bg-foreground font-mono text-[10px] font-bold text-background">{i + 1}</span>
+                    <span>{step}</span>
                   </li>
                 ))}
               </ol>
               {g.note && <p className="border-l-2 border-signal pl-3 text-xs text-muted-foreground">{g.note}</p>}
-              <Button asChild size="lg" variant="outline" className="h-11 w-full font-mono uppercase sm:w-fit">
+              {/* Pinned to the bottom so the three buttons line up whatever the copy above. */}
+              <Button asChild size="lg" variant="outline" className="mt-auto h-11 w-full font-mono uppercase sm:w-fit">
                 <Link href={g.href}>{g.cta}<ArrowRightIcon /></Link>
               </Button>
             </article>
           ))}
         </div>
       </Section>
+
+      <EngineShowcase n={2} show={showcase} />
 
       {/* Head-to-head band */}
       <section className="relative -mx-4 overflow-hidden bg-signal px-4 py-10 text-signal-foreground sm:-mx-6 sm:px-6">
@@ -207,40 +205,54 @@ export default async function Home() {
       {/* With friends */}
       <section className="grid grid-cols-1 gap-10 border-y py-10 lg:grid-cols-[1fr_1.6fr] lg:items-center">
         <div>
-          <div className="label mb-2"><span className="text-signal">02</span> · Play with friends</div>
+          <div className="label mb-2"><span className="text-signal">03</span> · Play with friends</div>
           <h2 className="font-display text-5xl leading-[0.9] font-black uppercase sm:text-6xl">One code.<br />Ten franchises.</h2>
           <p className="mt-4 max-w-sm text-sm text-muted-foreground">
             Auctions and seasons are rooms. Share the code and everyone runs their own team; whatever&apos;s
             left goes to bots that bid and pick by need. Every match is played ball by ball.
           </p>
-          <div className="mt-6 flex flex-wrap items-start gap-3">
-            <Button asChild size="lg" className="h-11 font-mono uppercase">
-              <Link href="/auction"><GavelIcon weight="fill" />Host a room</Link>
-            </Button>
-            <QuickPlay label="Skip to the season" variant="outline" />
+          <div className="mt-6">
+            <QuickPlay label="Play a season alone" variant="outline" />
           </div>
         </div>
-        <ol className="grid grid-cols-1 gap-px bg-border sm:grid-cols-3">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="bg-card p-5">
-              <div className="font-display text-4xl font-black text-muted-foreground tnum">{i + 1}</div>
-              <div className="mt-3 font-display text-xl font-bold uppercase">{step.title}</div>
-              <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
-              <div className="mt-4">{step.visual}</div>
-            </li>
-          ))}
-        </ol>
+        {/* The two ways into a room: start one, or join a friend's with the code. */}
+        <div className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2">
+          <div className="flex flex-col gap-5 bg-card p-6">
+            <div>
+              <div className="label">Start one</div>
+              <h3 className="mt-1 font-display text-3xl leading-none font-black uppercase">Create a room</h3>
+            </div>
+            <ol className="flex-1 space-y-2.5">
+              {STEPS.map((step, i) => (
+                <li key={i} className="flex gap-3 text-sm">
+                  <span className="grid size-5 shrink-0 place-items-center bg-foreground font-mono text-[10px] font-bold text-background">{i + 1}</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+            <Button asChild size="lg" className="h-11 w-full font-mono uppercase sm:w-fit">
+              <Link href="/auction"><GavelIcon weight="fill" />Create room</Link>
+            </Button>
+          </div>
+          <div className="flex flex-col gap-5 bg-card p-6">
+            <div>
+              <div className="label">Got a code?</div>
+              <h3 className="mt-1 font-display text-3xl leading-none font-black uppercase">Join a room</h3>
+            </div>
+            <JoinRoom />
+          </div>
+        </div>
       </section>
 
       {/* The one list the scoreboard doesn't cover */}
-      <Section n={3} title="Busiest grounds">
+      <Section n={4} title="Busiest grounds">
         <ol className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2 lg:grid-cols-5">
           {grounds.slice(0, 5).map((v, i) => (
             <li key={v.id} className="bg-card">
               <Link href={`/venues/${v.id}`} className="group flex h-full items-baseline gap-3 p-4 transition-colors hover:bg-accent lg:flex-col lg:gap-1">
                 <span className="w-5 font-display text-xl font-bold text-muted-foreground tnum">{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium group-hover:text-signal">{v.name}</span>
+                  <span className="line-clamp-2 text-sm leading-snug font-medium text-balance group-hover:text-signal" title={v.name}>{v.name}</span>
                   <span className="label normal-case tracking-normal">{v.city}</span>
                 </span>
                 <span className="font-mono text-sm tnum">{fmt(v.matches)}<span className="ml-1 text-[10px] text-muted-foreground">matches</span></span>

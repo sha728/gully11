@@ -8,6 +8,7 @@ spun. Finished drafts become shareable challenges.
 from __future__ import annotations
 
 import random
+import re
 import secrets
 from datetime import date, datetime, timezone
 from typing import Any, Literal
@@ -338,6 +339,63 @@ def challenge_match(slug: str, n: int, conn=Depends(get_conn)) -> dict[str, Any]
     m = row["match_json"]
     m["player_of_match"] = player_of_match(m, load_env(m["env"]).is_test)
     return m
+
+
+# ------------------------------------------------------------------ showcase
+
+SHOWCASE_ENVS = ("IPL", "T20I")
+SHOWCASE_SCAN = 300
+
+
+def _closeness(margin: str) -> float | None:
+    """How tight a finish was, smaller is closer: runs, or wickets weighed as ten runs
+    each. None for ties, super overs and anything else."""
+    m = re.match(r"won by (\d+) (run|wicket)", margin or "")
+    if not m:
+        return None
+    n = int(m.group(1))
+    return float(n) if m.group(2) == "run" else n * 10.0
+
+
+@router.get("/showcase")
+def showcase(conn=Depends(get_conn)) -> dict[str, Any]:
+    """The last over of a recent close T20 finish played by the engine, ball by ball,
+    with the chasing side's chance of winning after each ball: what the home page
+    shows of the match engine. Real simulated matches only, nothing made up."""
+    rows = conn.execute(
+        "SELECT ref, match_no, match_json FROM sim_results WHERE context = 'xi' AND match_json->>'env' = ANY(%s) "
+        "ORDER BY created_at DESC LIMIT %s", (list(SHOWCASE_ENVS), SHOWCASE_SCAN)).fetchall()
+    best, best_score = None, None
+    for r in rows:
+        m = r["match_json"]
+        score = _closeness(m.get("margin", ""))
+        if score is None or len(m.get("win_prob") or []) != len(m.get("commentary") or []):
+            continue
+        if best_score is None or score < best_score:
+            best, best_score = r, score
+        if score <= 4:          # close enough: keep the most recent of these
+            break
+    if best is None:
+        raise HTTPException(404, "No finished T20 match to show yet")
+    m = best["match_json"]
+    second = [(c, wp) for c, wp in zip(m["commentary"], m["win_prob"]) if c.get("inns") == 2]
+    if not second:
+        raise HTTPException(404, "No chase to show")
+    last_over = second[-1][0]["ball"].split(".")[0]
+    over = [(c, wp) for c, wp in second if c["ball"].split(".")[0] == last_over]
+    before = second[len(second) - len(over) - 1][1][1] if len(second) > len(over) else 0.5
+    inns = m["innings"]
+    chasing = inns[1]["batting"]
+    return {
+        "slug": best["ref"], "match_no": best["match_no"], "env": m["env"],
+        "batting_first": inns[0]["batting"], "chasing": chasing,
+        "first_innings": f"{inns[0]['runs']}/{inns[0]['wickets']}", "target": inns[1].get("target"),
+        "winner": m["winner"], "margin": m["margin"],
+        # P(chasing side wins) before the over and after each ball of it
+        "chase_before": round(1 - before, 4),
+        "balls": [{"ball": c["ball"], "text": c["text"], "kind": c["kind"], "runs": c.get("runs", 0),
+                   "score": c.get("score"), "chase_wins": round(1 - wp[1], 4)} for c, wp in over],
+    }
 
 
 # ------------------------------------------------------------------ daily leaderboard

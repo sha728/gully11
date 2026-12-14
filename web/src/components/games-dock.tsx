@@ -9,10 +9,10 @@ import { XI_COPY, XI_FORMATS } from "@/lib/xi";
 // Every game, one line each. Today's XI has a challenge per format, so it opens a
 // small menu of them instead of going straight to one.
 const GAMES = [
-  { href: "/xi", art: "xi", title: "XI Builder", line: "Draft across eras, then play the Greats" },
-  { href: null, art: "daily", title: "Today's XI", line: "One draw a day per format, same for everyone" },
-  { href: "/auction", art: "auction", title: "Auction", line: "Outbid friends or bots for a squad" },
-  { href: "/auction?mode=squads", art: "season", title: "Season", line: "A real IPL squad, 14 matches and playoffs" },
+  { href: "/xi", art: "xi", title: "XI Builder", line: "Draft across eras" },
+  { href: null, art: "daily", title: "Today's XI", line: "Same draw for all" },
+  { href: "/auction", art: "auction", title: "Auction", line: "Bid for a squad" },
+  { href: "/auction?mode=squads", art: "season", title: "Season", line: "Play a real squad" },
 ] as const;
 
 const ITEM = "group flex h-full w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-accent sm:px-4";

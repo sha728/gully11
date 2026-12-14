@@ -25,6 +25,10 @@ const seasonConfig = {
   bowl_econ: { label: "Economy", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
+// Ticks at full text colour, slightly softened: readable on both themes.
+const TICK = { fontFamily: "var(--font-mono)", fontSize: 11, fill: "var(--foreground)", fillOpacity: 0.78 };
+const AXIS_LABEL = { fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em", fill: "var(--foreground)" };
+
 /** Season-by-season form on two axes: average + strike rate, or wickets + economy. */
 export function SeasonChart({ data, showBowling, initial = "bat" }: {
   data: SeasonPoint[]; showBowling: boolean; initial?: "bat" | "bowl";
@@ -40,21 +44,25 @@ export function SeasonChart({ data, showBowling, initial = "bat" }: {
           <ToggleGroupItem value="bowl" className="font-mono text-[11px] uppercase">Bowling</ToggleGroupItem>
         </ToggleGroup>
       )}
-      <ChartContainer config={seasonConfig} className="aspect-auto h-72 w-full">
-        <LineChart accessibilityLayer data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
+      <ChartContainer config={seasonConfig} className="surface aspect-auto h-80 w-full p-3">
+        <LineChart accessibilityLayer data={data} margin={{ top: 8, right: 8, bottom: 14, left: 8 }}>
           <CartesianGrid vertical={false} strokeDasharray="2 4" />
-          <XAxis dataKey="season" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16}
-            tick={{ fontFamily: "var(--font-mono)", fontSize: 10 }} />
-          <YAxis yAxisId="l" tickLine={false} axisLine={false} width={36}
-            tick={{ fontFamily: "var(--font-mono)", fontSize: 10 }} />
-          <YAxis yAxisId="r" orientation="right" tickLine={false} axisLine={false} width={36}
-            tick={{ fontFamily: "var(--font-mono)", fontSize: 10 }} />
+          <XAxis dataKey="season" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tick={TICK}
+            label={{ value: "Season", position: "insideBottom", offset: -10, ...AXIS_LABEL }} />
+          {/* Each axis is named in its own line's colour, so which scale is which can't be mixed up. */}
+          <YAxis yAxisId="l" tickLine={false} axisLine={false} width={48} tick={TICK}
+            label={{ value: seasonConfig[left].label, angle: -90, position: "insideLeft", ...AXIS_LABEL,
+              fill: `var(--color-${left})`, style: { textAnchor: "middle" } }} />
+          <YAxis yAxisId="r" orientation="right" tickLine={false} axisLine={false} width={48} tick={TICK}
+            label={{ value: seasonConfig[right].label, angle: 90, position: "insideRight", ...AXIS_LABEL,
+              fill: `var(--color-${right})`, style: { textAnchor: "middle" } }} />
           <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent indicator="line" />} />
-          <ChartLegend content={<ChartLegendContent />} />
-          <Line isAnimationActive={false} yAxisId="l" dataKey={left} type="monotone" stroke={`var(--color-${left})`} strokeWidth={2.25}
-            dot={{ r: 2.5, strokeWidth: 0, fill: `var(--color-${left})` }} activeDot={{ r: 4 }} connectNulls />
-          <Line isAnimationActive={false} yAxisId="r" dataKey={right} type="monotone" stroke={`var(--color-${right})`} strokeWidth={2.25}
-            strokeDasharray="5 3" dot={false} activeDot={{ r: 4 }} connectNulls />
+          <ChartLegend verticalAlign="top" content={<ChartLegendContent className="pt-0 pb-3" />} />
+          {/* Straight segments between seasons: each point is a real season, nothing in between. */}
+          <Line isAnimationActive={false} yAxisId="l" dataKey={left} type="linear" stroke={`var(--color-${left})`} strokeWidth={2}
+            dot={{ r: 2.75, strokeWidth: 0, fill: `var(--color-${left})` }} activeDot={{ r: 4 }} connectNulls />
+          <Line isAnimationActive={false} yAxisId="r" dataKey={right} type="linear" stroke={`var(--color-${right})`} strokeWidth={2}
+            strokeDasharray="5 3" dot={{ r: 2.5, strokeWidth: 0, fill: `var(--color-${right})` }} activeDot={{ r: 4 }} connectNulls />
         </LineChart>
       </ChartContainer>
     </div>

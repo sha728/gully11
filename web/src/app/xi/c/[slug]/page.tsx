@@ -94,7 +94,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
       ]} />
 
       {r.player_of_series && (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-y py-4">
+        <div className="surface flex flex-wrap items-baseline gap-x-4 gap-y-1 border-y px-4 py-4">
           <span className="label">Player of the series</span>
           <span className="font-display text-2xl font-bold uppercase">{r.player_of_series.name}</span>
           <span className="font-mono text-xs text-muted-foreground">
@@ -119,7 +119,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.3fr_1fr]">
         <Section n={r.stats ? 3 : 2} title="Your XI" aside="batting order · C = captain">
-          <ol className="divide-y border-y">
+          <ol className="surface divide-y border-y">
             {c.xi.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2.5">
                 <span className="w-6 font-display text-xl font-bold text-muted-foreground tnum">{p.order}</span>
@@ -174,7 +174,7 @@ function Captains({ mine, them, opponent }: { mine: CaptainInfo; them: CaptainIn
     </div>
   );
   return (
-    <div className="mt-4 divide-y border-y">
+    <div className="surface mt-4 divide-y border-y">
       {row("Your captain", mine)}
       {row(`${opponent}`, them)}
       <p className="py-1.5 font-mono text-[10px] text-muted-foreground">Captains call the toss and run the bowling; a better real record means fewer bad calls.</p>

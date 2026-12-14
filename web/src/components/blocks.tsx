@@ -1,15 +1,18 @@
 import Link from "next/link";
+import { Hint } from "@/components/hint";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { FORMAT_LABEL, type Format } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /** Big condensed page title with a mono kicker and the ball-seam rule underneath. */
-export function PageHeader({ kicker, title, sub, actions, className }: {
-  kicker?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; className?: string;
+export function PageHeader({ kicker, title, sub, actions, media, className }: {
+  kicker?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode;
+  /** A picture on the right of the title (a player's portrait). */
+  media?: React.ReactNode; className?: string;
 }) {
   return (
     <div className={cn("mb-8", className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className={cn("flex justify-between", media ? "items-center gap-4 sm:gap-6" : "flex-wrap items-end gap-x-6 gap-y-4")}>
         <div className="min-w-0">
           {kicker && <div className="label mb-2">{kicker}</div>}
           <h1 className="font-display text-5xl leading-[0.9] font-extrabold tracking-tight uppercase sm:text-7xl">
@@ -17,7 +20,13 @@ export function PageHeader({ kicker, title, sub, actions, className }: {
           </h1>
           {sub && <div className="mt-3 text-sm text-muted-foreground">{sub}</div>}
         </div>
-        {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
+        {/* With a picture: it sits on the right, the actions beside it (under it on phones). */}
+        {media ? (
+          <div className="flex shrink-0 flex-col-reverse items-end gap-3 sm:flex-row sm:items-center sm:gap-5">
+            {actions && <div className="flex gap-2">{actions}</div>}
+            {media}
+          </div>
+        ) : actions && <div className="flex shrink-0 gap-2">{actions}</div>}
       </div>
       <div className="seam mt-5" aria-hidden />
     </div>
@@ -25,11 +34,11 @@ export function PageHeader({ kicker, title, sub, actions, className }: {
 }
 
 /** Numbered section: "01  CAREER ———— aside". */
-export function Section({ n, title, aside, children, className }: {
-  n?: number; title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string;
+export function Section({ n, title, aside, children, className, id }: {
+  n?: number; title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string; id?: string;
 }) {
   return (
-    <section className={cn("min-w-0", className)}>
+    <section id={id} className={cn("min-w-0", id && "scroll-mt-8", className)}>
       <div className="mb-3 flex items-baseline gap-3">
         {n !== undefined && <span className="font-mono text-xs text-signal tnum">{String(n).padStart(2, "0")}</span>}
         <h2 className="font-mono text-xs font-semibold tracking-[0.12em] uppercase">{title}</h2>
@@ -46,6 +55,8 @@ export interface ScoreItem {
   value: string;
   hint?: string;
   emphasis?: boolean;
+  /** What the figure means, on hover. */
+  help?: string;
 }
 
 /** Stretch the last scoreboard cell over any empty slots in its row (2 cols on
@@ -63,7 +74,7 @@ export function Scoreboard({ items, className }: { items: ScoreItem[]; className
     <div className={cn("grid grid-cols-2 gap-px border-y bg-border sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none", className)}>
       {items.map((it, i) => (
         <div key={it.label} className={cn("bg-background px-4 py-4 sm:py-5", i === items.length - 1 && fillLast(items.length))}>
-          <div className="label">{it.label}</div>
+          <div className="label">{it.help ? <Hint text={it.help}>{it.label}</Hint> : it.label}</div>
           <div className={cn("mt-1 font-display text-4xl leading-none font-bold sm:text-5xl", it.emphasis && "text-signal")}>
             {it.value}
           </div>

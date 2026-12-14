@@ -545,8 +545,8 @@ function Worm({ match, who }: { match: FullMatch; who: (t: string) => string }) 
         <YAxis tickLine={false} axisLine={false} width={36} tick={{ fontFamily: "var(--font-mono)", fontSize: 10 }} />
         <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => `Over ${p?.[0]?.payload?.over}`} />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Line isAnimationActive={false} dataKey="a" type="monotone" stroke="var(--color-a)" strokeWidth={2.25} dot={false} connectNulls />
-        <Line isAnimationActive={false} dataKey="b" type="monotone" stroke="var(--color-b)" strokeWidth={2.25} dot={false} connectNulls />
+        <Line isAnimationActive={false} dataKey="a" type="linear" stroke="var(--color-a)" strokeWidth={2.25} dot={false} connectNulls />
+        <Line isAnimationActive={false} dataKey="b" type="linear" stroke="var(--color-b)" strokeWidth={2.25} dot={false} connectNulls />
       </LineChart>
     </ChartContainer>
   );

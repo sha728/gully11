@@ -85,7 +85,7 @@ function Table({ rows }: { rows: BoardRow[] }) {
   if (!rows.length) return <p className="border-y py-8 text-center text-sm text-muted-foreground">No entries for this day.</p>;
   return (
     <div className="overflow-x-auto border-y">
-      <table className="w-full min-w-[30rem] font-mono text-sm tnum">
+      <table className="surface w-full min-w-[30rem] font-mono text-sm tnum">
         <colgroup><col className="w-14" /><col /><col className="w-32" /><col className="w-20" /><col className="w-32" /><col className="w-20" /></colgroup>
         <thead>
           <tr className="label border-b text-left [&>th]:h-9 [&>th]:px-2 [&>th]:font-normal">

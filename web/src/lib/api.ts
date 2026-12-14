@@ -144,6 +144,10 @@ export interface PlayerProfile {
   };
   formats: FormatStats[];
   seasons: FormatStats[];
+  /** A freely licensed Wikimedia Commons photo and its credit (pipeline `portraits`). */
+  portrait?: { file: string; author: string; licence: string; licence_url: string | null } | null;
+  /** Sides they played for, per format, most matches first. */
+  teams?: { format: Format; team: string; first: string; last: string; matches: number }[];
   phases: PhaseStats[];
   dismissals: { format: Format; kind: string; n: number }[];
   venues: VenueSplit[];
@@ -292,6 +296,14 @@ export interface VenuePage {
 }
 
 export class NotFound extends Error {}
+
+/** What the records cover, per format, and when they were last loaded. */
+export interface Coverage {
+  loaded_at: string | null;
+  formats: { format: Format; matches: number; first_date: string | null; last_date: string | null; players: number }[];
+  venues: number;
+  portraits: number;
+}
 
 export async function api<T>(path: string, params: Record<string, string | number | undefined | null> = {}): Promise<T> {
   const url = new URL(API_URL + path);

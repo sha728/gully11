@@ -2,9 +2,10 @@ import { PageSide } from "@/components/gender-switch";
 import type { Metadata } from "next";
 import { jsonLd, pageMeta, SITE_URL } from "@/lib/site";
 import Link from "next/link";
+import { SortTable } from "@/components/sort-table";
+import { ReportIssue } from "@/components/report-issue";
 import { notFound } from "next/navigation";
 import { Bar, FormatTabs, Nothing, PageHeader, Scoreboard, Section } from "@/components/blocks";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   api, displayName, fmt, FORMAT_LABEL, FORMATS, formatsFor, genderOf, mainFormat, NotFound, overs, type Format, type VenuePage,
 } from "@/lib/api";
@@ -34,7 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-const th = "label h-9";
 
 export default async function VenueView({ params, searchParams }: Props) {
   const { id } = await params;
@@ -104,57 +104,30 @@ export default async function VenueView({ params, searchParams }: Props) {
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
         <Section n={1} title="Most runs here" aside={format && FORMAT_LABEL[format]}>
           {page.top_batters.length ? (
-            <div className="border-y">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className={th}>#</TableHead>
-                    <TableHead className={th}>Player</TableHead>
-                    {["Inns", "Runs", "HS", "Avg", "SR"].map((h) => <TableHead key={h} className={`${th} text-right`}>{h}</TableHead>)}
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="font-mono tnum">
-                  {page.top_batters.map((p, i) => (
-                    <TableRow key={p.id}>
-                      <TableCell className="text-muted-foreground">{i + 1}</TableCell>
-                      <TableCell className="font-sans"><Link href={`/players/${p.id}?format=${p.format}`} className="font-medium hover:text-signal">{displayName(p)}</Link></TableCell>
-                      <TableCell className="text-right">{p.bat_innings}</TableCell>
-                      <TableCell className="text-right font-semibold">{fmt(p.runs)}</TableCell>
-                      <TableCell className="text-right">{p.highest ?? "–"}</TableCell>
-                      <TableCell className="text-right">{fmt(p.bat_avg, 2)}</TableCell>
-                      <TableCell className="text-right">{fmt(p.bat_sr, 1)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <SortTable sorted={{ col: 3, dir: "desc" }}
+              cols={[{ label: "#", fixed: true, cell: "text-muted-foreground" }, { label: "Player", cell: "font-sans" },
+                { label: "Inns", numeric: true }, { label: "Runs", numeric: true }, { label: "HS", numeric: true, title: "Highest score" },
+                { label: "Avg", numeric: true }, { label: "SR", numeric: true }]}
+              rows={page.top_batters.map((p, i) => ({
+                id: p.id,
+                cells: [i + 1, <Link key="p" href={`/players/${p.id}?format=${p.format}`} className="font-medium hover:text-signal">{displayName(p)}</Link>,
+                  p.bat_innings, fmt(p.runs), p.highest ?? "–", fmt(p.bat_avg, 2), fmt(p.bat_sr, 1)],
+                values: [i, displayName(p), p.bat_innings, p.runs, p.highest == null ? null : parseInt(String(p.highest), 10), p.bat_avg, p.bat_sr],
+              }))} />
           ) : <Nothing title="No batting yet" />}
         </Section>
         <Section n={2} title="Most wickets here" aside={format && FORMAT_LABEL[format]}>
           {page.top_bowlers.length ? (
-            <div className="border-y">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className={th}>#</TableHead>
-                    <TableHead className={th}>Player</TableHead>
-                    {["Overs", "Wkts", "Runs", "Econ"].map((h) => <TableHead key={h} className={`${th} text-right`}>{h}</TableHead>)}
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="font-mono tnum">
-                  {page.top_bowlers.map((p, i) => (
-                    <TableRow key={p.id}>
-                      <TableCell className="text-muted-foreground">{i + 1}</TableCell>
-                      <TableCell className="font-sans"><Link href={`/players/${p.id}?format=${p.format}`} className="font-medium hover:text-signal">{displayName(p)}</Link></TableCell>
-                      <TableCell className="text-right">{overs(p.balls_bowled)}</TableCell>
-                      <TableCell className="text-right font-semibold">{p.wickets}</TableCell>
-                      <TableCell className="text-right">{fmt(p.runs_conceded)}</TableCell>
-                      <TableCell className="text-right">{fmt(p.bowl_econ, 2)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <SortTable sorted={{ col: 3, dir: "desc" }}
+              cols={[{ label: "#", fixed: true, cell: "text-muted-foreground" }, { label: "Player", cell: "font-sans" },
+                { label: "Overs", numeric: true }, { label: "Wkts", numeric: true }, { label: "Runs", numeric: true, title: "Runs conceded" },
+                { label: "Econ", numeric: true }]}
+              rows={page.top_bowlers.map((p, i) => ({
+                id: p.id,
+                cells: [i + 1, <Link key="p" href={`/players/${p.id}?format=${p.format}`} className="font-medium hover:text-signal">{displayName(p)}</Link>,
+                  overs(p.balls_bowled), p.wickets, fmt(p.runs_conceded), fmt(p.bowl_econ, 2)],
+                values: [i, displayName(p), p.balls_bowled, p.wickets, p.runs_conceded, p.bowl_econ],
+              }))} />
           ) : <Nothing title="No bowling yet" />}
         </Section>
       </div>
@@ -162,6 +135,7 @@ export default async function VenueView({ params, searchParams }: Props) {
       <p className="font-mono text-[11px] text-muted-foreground">
         Averages and chasing figures use uninterrupted matches only (no rain-rule results). Pace v spin shares arrive once bowling styles are in.
       </p>
+      <ReportIssue page={`/venues/${id}${format ? `?format=${format}` : ""}`} />
     </div>
   );
 }

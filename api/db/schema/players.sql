@@ -4,7 +4,7 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- Children before parents (foreign keys).
-DROP TABLE IF EXISTS player_splits, player_h2h, player_matchups, player_opening, legends, player_teams,
+DROP TABLE IF EXISTS player_portraits, player_splits, player_h2h, player_matchups, player_opening, legends, player_teams,
     player_venue_stats, player_dismissals, player_wicket_kinds, venue_format_stats, venues,
     player_phase_form, player_phase_stats, player_season_stats, player_format_stats, players;
 

@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("simbase", help="Write the simulator's base_rates.json from parsed data")
     sub.add_parser("simwickets", help="Write the simulator's set_and_dismissals.json (getting set, wicket kinds)")
     sub.add_parser("names", help="Fetch full names + Wikipedia titles from Wikidata")
+    sub.add_parser("portraits", help="Player photos from Wikimedia Commons (free licences only), with credits")
     sub.add_parser("auction2026", help="IPL 2026 auction + retentions from Wikipedia (mini mode)")
     sub.add_parser("auction-history", help="Who was sold for how much at the 2024 and 2025 auctions (Wikipedia)")
     sub.add_parser("captains", help="Captaincy records from Wikipedia (Test/ODI/T20I/IPL)")
@@ -43,6 +44,13 @@ def main(argv: list[str] | None = None) -> None:
 
     args = p.parse_args(argv)
 
+    if args.cmd == "portraits":
+        from .load import database_url, load_portraits
+        from .portraits import PORTRAITS_CSV, fetch_portraits
+        res = fetch_portraits()
+        print(f"{res['free']:,} freely licensed of {res['with_image']:,} with a photo -> {PORTRAITS_CSV}")
+        print(f"{load_portraits(database_url()):,} matched to players in Postgres")
+        return
     if args.cmd == "captains":
         from collections import Counter
         from .captains import OUT, build as build_captains

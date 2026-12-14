@@ -60,14 +60,24 @@ export default async function PlayersPage({ searchParams }: { searchParams: SP }
     q, format, role, country: sp.country, sort, gender, limit: PAGE, offset: (page - 1) * PAGE,
   });
   const pages = Math.ceil(res.total / PAGE);
-  const link = (p: number) => {
+  const link = (p: number, by: keyof typeof SORTS = sort) => {
     const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ g: gender === "female" ? "w" : undefined, q, format, role, country: sp.country, sort: sort === "matches" ? undefined : sort })) {
+    for (const [k, v] of Object.entries({ g: gender === "female" ? "w" : undefined, q, format, role, country: sp.country, sort: by === "matches" ? undefined : by })) {
       if (v) u.set(k, v);
     }
-    u.set("page", String(p));
+    if (p > 1) u.set("page", String(p));
     return `/players?${u}`;
   };
+  // Mat, Runs and Wkts headers re-rank the whole list (the server sorts, page by page).
+  const SortHead = ({ by, label }: { by: keyof typeof SORTS; label: string }) => (
+    <TableHead className="label text-right" aria-sort={sort === by ? "descending" : undefined}>
+      {format ? (
+        <Link href={link(1, by)} scroll={false} className={sort === by ? "text-foreground" : "hover:text-foreground"}>
+          {label}<span aria-hidden className={sort === by ? "ml-1 text-[9px]" : "ml-1 text-[9px] opacity-0"}>▼</span>
+        </Link>
+      ) : label}
+    </TableHead>
+  );
 
   return (
     <div>
@@ -131,12 +141,12 @@ export default async function PlayersPage({ searchParams }: { searchParams: SP }
                 <TableHead className="label">Player</TableHead>
                 <TableHead className="label">Role</TableHead>
                 <TableHead className="label">Years</TableHead>
-                <TableHead className="label text-right">Mat</TableHead>
+                <SortHead by="matches" label="Mat" />
                 {format && <>
-                  <TableHead className="label text-right">Runs</TableHead>
+                  <SortHead by="runs" label="Runs" />
                   <TableHead className="label text-right">Avg</TableHead>
                   <TableHead className="label text-right">SR</TableHead>
-                  <TableHead className="label text-right">Wkts</TableHead>
+                  <SortHead by="wickets" label="Wkts" />
                   <TableHead className="label text-right">Econ</TableHead>
                 </>}
               </TableRow>

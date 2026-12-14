@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
 
-// Makes Selector XI installable: "Install app" in Chrome and Edge, "Add to Home
+// Makes What If XI installable: "Install app" in Chrome and Edge, "Add to Home
 // Screen" on Android and iOS. It opens full screen, without the browser's bars.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Selector XI — cricket, ball by ball",
-    short_name: "Selector XI",
+    name: "What If XI — cricket, ball by ball",
+    short_name: "What If XI",
     description: "Player stats, head-to-heads, an all-time XI builder and IPL auction rooms with simulated seasons.",
     start_url: "/",
     scope: "/",

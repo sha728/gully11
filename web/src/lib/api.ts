@@ -1,4 +1,4 @@
-// Typed client for the Selector XI API. Used from server components (SSR) and,
+// Typed client for the What If XI API. Used from server components (SSR) and,
 // for search/typeahead, from the browser.
 
 export const API_URL =

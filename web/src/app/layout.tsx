@@ -41,19 +41,19 @@ export const maxDuration = 60;
 export const metadata: Metadata = {
   // Makes link-preview pictures and canonical addresses absolute: see lib/site.ts.
   metadataBase: new URL(SITE_URL),
-  title: { default: "Selector XI — cricket stats, ball by ball, and games", template: "%s — Selector XI" },
+  title: { default: "What If XI — cricket stats, ball by ball, and games", template: "%s — What If XI" },
   description:
     "Ball-by-ball cricket stats since 2001 for Tests, ODIs, T20Is, the IPL and women's cricket: player pages, " +
     "head-to-heads and ground records. Then draft an XI across eras, run an IPL auction or play a season.",
   applicationName: SITE_NAME,
   keywords: ["cricket stats", "IPL stats", "player records", "head to head", "ball by ball", "IPL auction game", "cricket XI builder", "WPL stats"],
-  // Added to an iPhone's home screen: open full screen under the name "Selector XI".
+  // Added to an iPhone's home screen: open full screen under the name "What If XI".
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black" },
   // The picture link previews show (WhatsApp, X, Slack…): rendered in Blender, art/.
   // Player and ground pages draw their own (opengraph-image.tsx beside them).
   openGraph: {
     type: "website", siteName: SITE_NAME, locale: "en_GB",
-    images: [{ url: "/art/share.jpg", width: 1200, height: 630, alt: "Selector XI: stumps and a ball under floodlights" }],
+    images: [{ url: "/art/share.jpg", width: 1200, height: 630, alt: "What If XI: stumps and a ball under floodlights" }],
   },
   twitter: { card: "summary_large_image" },
 };

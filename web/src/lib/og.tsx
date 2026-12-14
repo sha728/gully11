@@ -35,7 +35,7 @@ export async function card({ kicker, title, foot, stats }: {
         <div style={{ position: "absolute", top: -260, right: -180, width: 640, height: 640, borderRadius: 640, background: "radial-gradient(circle, rgba(238,90,76,0.28), rgba(238,90,76,0) 65%)" }} />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", fontFamily: "Display", fontSize: 40, letterSpacing: 1 }}>
-            SELECTOR<span style={{ color: SIGNAL }}>XI</span>
+            WHATIF&nbsp;<span style={{ color: SIGNAL }}>XI</span>
           </div>
           <div style={{ display: "flex", fontSize: 20, color: DIM, letterSpacing: 3 }}>{foot}</div>
         </div>

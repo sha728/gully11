@@ -74,7 +74,7 @@ def share():
     d = ImageDraw.Draw(im)
     big = font("big-shoulders", 132, 900)
     x, y = 64, 150
-    d.text((x, y), "SELECTOR", font=big, fill=PAPER)
+    d.text((x, y), "WHATIF", font=big, fill=PAPER)
     d.text((x, y + 118), "XI", font=big, fill=SIGNAL)
     mono = font("jetbrains-mono", 20, 500)
     d.text((x + 3, y - 40), "STATS AND GAMES · EVERY BALL SINCE 2001", font=mono, fill=(200, 196, 186))

@@ -7,9 +7,9 @@ export const SITE_URL = (
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3001")
 ).replace(/\/$/, "");
 
-export const SITE_NAME = "Selector XI";
+export const SITE_NAME = "What If XI";
 
-const SHARE = { url: "/art/share.jpg", width: 1200, height: 630, alt: "Selector XI: stumps and a ball under floodlights" };
+const SHARE = { url: "/art/share.jpg", width: 1200, height: 630, alt: "What If XI: stumps and a ball under floodlights" };
 
 /** A page's title, description, canonical address and link-preview tags in one place.
  * `path` is the address search engines should treat as the page (no filters that only

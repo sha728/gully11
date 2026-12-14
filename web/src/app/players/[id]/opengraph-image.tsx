@@ -3,7 +3,7 @@ import { card, OG_SIZE, type Stat } from "@/lib/og";
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
-export const alt = "Career numbers on Selector XI";
+export const alt = "Career numbers on What If XI";
 
 /** The player's main format, the way the top of their page shows it. */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {

@@ -5,6 +5,7 @@ import { InstallApp } from "@/components/install-app";
 import { SearchPaletteProvider } from "@/components/search-palette";
 import { SiteHeader, Wordmark } from "@/components/site-header";
 import { SoundEffects } from "@/components/sound-effects";
+import { StadiumBackdrop } from "@/components/stadium";
 import { themeScript } from "@/components/theme-toggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -30,12 +31,18 @@ const mono = localFont({
 export const maxDuration = 60;
 
 export const metadata: Metadata = {
-  title: { default: "Gully XI — cricket, ball by ball", template: "%s — Gully XI" },
+  title: { default: "Selector XI — cricket, ball by ball", template: "%s — Selector XI" },
   description:
     "Career and season numbers, phase splits, head-to-heads and ground records for Tests, ODIs, T20Is and the IPL.",
-  applicationName: "Gully XI",
-  // Added to an iPhone's home screen: open full screen under the name "Gully XI".
-  appleWebApp: { capable: true, title: "Gully XI", statusBarStyle: "black" },
+  applicationName: "Selector XI",
+  // Added to an iPhone's home screen: open full screen under the name "Selector XI".
+  appleWebApp: { capable: true, title: "Selector XI", statusBarStyle: "black" },
+  // The picture link previews show (WhatsApp, X, Slack…): rendered in Blender, art/.
+  openGraph: {
+    type: "website", siteName: "Selector XI",
+    images: [{ url: "/art/share.jpg", width: 1200, height: 630, alt: "Selector XI: stumps and a ball under floodlights" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/art/share.jpg"] },
 };
 
 // The phone's status bar and the installed app's title bar follow the theme.
@@ -53,6 +60,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh">
+        <StadiumBackdrop />
         <SoundEffects />
         <TooltipProvider delayDuration={150}>
           <SearchPaletteProvider>

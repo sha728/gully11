@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ArrowUpRightIcon, GavelIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon, ArrowUpRightIcon, GameControllerIcon, GavelIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { Bar, Section } from "@/components/blocks";
 import { QuickPlay } from "@/components/quick-play";
@@ -26,6 +26,14 @@ const MATCHUPS = [
   { href: "/compare?a=a343262c&b=d027ba9f&format=Test", a: "Root", b: "Williamson", f: "Tests" },
   { href: "/compare?a=462411b3&b=5f547c8b&format=IPL", a: "Bumrah", b: "Rashid", f: "IPL" },
   { href: "/compare?a=ba607b88&b=740742ef&format=IPL", a: "Kohli", b: "Rohit", f: "IPL" },
+];
+
+// The games dock pinned to the bottom of the home page: every game, one line each.
+const GAMES = [
+  { href: "/xi", art: "xi", title: "XI Builder", line: "Draft across eras, then play the Greats" },
+  { href: "/xi/T20I/draft?daily=1", art: "daily", title: "Today's XI", line: "One draw a day, same for everyone" },
+  { href: "/auction", art: "auction", title: "Auction", line: "Outbid friends or bots for a squad" },
+  { href: "/auction?mode=squads", art: "season", title: "Season", line: "A real IPL squad, 14 matches and playoffs" },
 ];
 
 const TEAMS = ["CSK", "MI", "RCB", "KKR", "SRH", "RR", "DC", "PBKS", "GT", "LSG"];
@@ -261,7 +269,37 @@ export default async function Home() {
         </Section>
       </div>
 
+      <GamesDock />
     </div>
+  );
+}
+
+/** Pinned to the bottom while the home page scrolls; settles above the site footer. */
+function GamesDock() {
+  return (
+    <nav aria-label="Games"
+      className="sticky bottom-0 z-30 -mx-4 flex items-stretch border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:-mx-6">
+      <div className="hidden items-center gap-2 border-r px-4 font-mono text-[11px] tracking-widest text-signal uppercase sm:flex sm:px-6">
+        <GameControllerIcon weight="fill" className="size-4" />Play
+      </div>
+      <ul className="flex min-w-0 flex-1 snap-x overflow-x-auto [scrollbar-width:none]">
+        {GAMES.map((g) => (
+          <li key={g.href} className="min-w-52 flex-1 snap-start border-r last:border-r-0">
+            <Link href={g.href} className="group flex h-full items-center gap-3 px-3 py-2 transition-colors hover:bg-accent sm:px-4">
+              {/* eslint-disable-next-line @next/next/no-img-element -- tiny fixed-size render */}
+              <img src={`/art/games/${g.art}-160.webp`} alt="" width={44} height={44}
+                className="size-11 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-[-4deg]" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2 font-display text-lg leading-tight font-bold uppercase group-hover:text-signal">
+                  {g.title}<ArrowRightIcon className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">{g.line}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

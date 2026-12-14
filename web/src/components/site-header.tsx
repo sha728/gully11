@@ -22,13 +22,13 @@ const NAV = [
 
 export function Wordmark() {
   return (
-    <Link href="/" className="group flex items-center gap-2" aria-label="Gully XI home">
+    <Link href="/" className="group flex items-center gap-2" aria-label="Selector XI home">
       {/* a ball with its seam */}
       <span className="relative grid size-5 place-items-center rounded-full bg-signal">
         <span className="absolute inset-y-0.5 w-px border-l border-dashed border-signal-foreground/70" />
       </span>
-      <span className="font-display text-2xl leading-none font-extrabold tracking-tight uppercase">
-        Gully<span className="text-signal">XI</span>
+      <span className="font-display text-2xl leading-none font-extrabold tracking-tight whitespace-nowrap uppercase">
+        Selector<span className="text-signal">XI</span>
       </span>
     </Link>
   );
@@ -40,7 +40,7 @@ export function SiteHeader() {
   const active = (href: string) => path === href || path.startsWith(href + "/");
   return (
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 md:gap-4 lg:gap-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 md:gap-4 md:px-4 lg:gap-6 lg:px-6">
         <Wordmark />
         <nav className="hidden shrink-0 items-center md:flex lg:gap-1">
           {NAV.map((n) => (
@@ -59,7 +59,7 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-1">
           <Suspense><GenderSwitch className="mr-1 hidden sm:flex" /></Suspense>
-          <SearchTrigger collapse className="hidden w-52 sm:flex lg:w-52 xl:w-64" />
+          <SearchTrigger collapse className="hidden w-52 sm:flex lg:w-44 xl:w-64" />
           <SoundToggle />
           <ThemeToggle />
           <Sheet open={open} onOpenChange={setOpen}>

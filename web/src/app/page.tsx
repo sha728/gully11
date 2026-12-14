@@ -258,6 +258,7 @@ async function scoreboards(gender: Gender, have: Partial<Record<Format, [SearchR
       title: `${LABEL[format] ?? format} · most ${sort}`,
       since: `since ${SINCE[format] ?? ""}`,
       href: `/players/${top.id}${q}`,
+      more: `/players${q}&sort=${sort}`,
       value: fmt(runs ? top.runs : top.wickets),
       name: displayName(top),
       stats: runs

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site";
 import Link from "next/link";
 import { Bar, Nothing, PageHeader, Section } from "@/components/blocks";
 import { CompareRadar } from "@/components/charts";
@@ -14,7 +15,6 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Head to head" };
 
 type SP = Promise<{ g?: string; a?: string; b?: string; format?: string; from?: string; to?: string }>;
 type CP = Comparison["players"][number];
@@ -28,6 +28,27 @@ async function who(id?: string): Promise<{ id: string; name: string } | null> {
     if (e instanceof NotFound) return null;
     throw e;
   }
+}
+
+// Two players named: a page about that pair, canonical with the format, without the
+// year range (a filter on the same page). No pair: the tool itself.
+export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
+  const sp = await searchParams;
+  const [a, b] = await Promise.all([who(sp.a), who(sp.b)]).catch(() => [null, null]);
+  if (!a || !b) {
+    return pageMeta({
+      title: "Head to head: compare two cricketers",
+      description: "Put any two players side by side: careers, seasons, phases, against pace and spin, and every ball one bowled to the other.",
+      path: "/compare",
+    });
+  }
+  const f = FORMATS.includes(sp.format as Format) ? (sp.format as Format) : undefined;
+  const q = new URLSearchParams({ a: a.id, b: b.id, ...(f ? { format: f } : {}) });
+  return pageMeta({
+    title: `${a.name} vs ${b.name}${f ? ` in ${FORMAT_LABEL[f]}` : ""}: head to head`,
+    description: `${a.name} and ${b.name} side by side: career numbers, season by season, phases, and every ball one bowled to the other.`,
+    path: `/compare?${q}`,
+  });
 }
 
 export default async function ComparePage({ searchParams }: { searchParams: SP }) {

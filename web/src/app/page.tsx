@@ -1,5 +1,6 @@
 import { ArrowRightIcon, GavelIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
 import { cookies } from "next/headers";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Section } from "@/components/blocks";
 import { GamesDock } from "@/components/games-dock";
@@ -10,6 +11,19 @@ import { Button } from "@/components/ui/button";
 import {
   api, displayName, fmt, type Format, type Gender, type SearchResult, type VenueSummary,
 } from "@/lib/api";
+import { jsonLd, pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = {
+  ...pageMeta({
+    title: "Selector XI — cricket stats, ball by ball, and games",
+    description:
+      "Ball-by-ball cricket stats since 2001 for Tests, ODIs, T20Is, the IPL and women's cricket: player pages, " +
+      "head-to-heads and ground records. Then draft an XI across eras, run an IPL auction or play a season.",
+    path: "/",
+  }),
+  // The home page's title stands alone, without the "— Selector XI" suffix.
+  title: { absolute: "Selector XI — cricket stats, ball by ball, and games" },
+};
 
 // Render on request rather than at build time, so building (CI, deploys) never needs
 // a live API. API responses are still cached for an hour in production (lib/api.ts).
@@ -87,6 +101,18 @@ export default async function Home() {
 
   return (
     <div className="space-y-16">
+      {/* The site and its search, so a search engine can offer a search box under the result. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/players?q={search_term_string}` },
+          "query-input": "required name=search_term_string",
+        },
+      })} />
       {/* Hero */}
       <section className="-mt-8 grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-start">
         <div>

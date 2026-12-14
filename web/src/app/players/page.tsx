@@ -10,15 +10,42 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, fmt, FORMAT_LABEL, formatsFor, ROLE_LABEL, type Format, type Role, type SearchResult,
+  api, displayName, fmt, FORMAT_LABEL, FORMATS, formatsFor, ROLE_LABEL, WOMEN_FORMATS, type Format, type Role, type SearchResult,
 } from "@/lib/api";
+import { pageMeta } from "@/lib/site";
 import { siteGender } from "@/lib/gender";
 
-export const metadata: Metadata = { title: "Players" };
 
 type SP = Promise<{ g?: string; q?: string; format?: string; role?: string; country?: string; sort?: string; page?: string }>;
 const PAGE = 25;
 const SORTS = { matches: "Matches", runs: "Runs", wickets: "Wickets" } as const;
+
+// A ranked list (IPL by runs, women's ODI by wickets…) is its own search result; a
+// name search or a role or country filter folds into the list it narrows.
+export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
+  const sp = await searchParams;
+  const f = (FORMATS as readonly string[]).includes(sp.format ?? "") ? (sp.format as Format) : undefined;
+  const women = sp.g === "w" || (f ? (WOMEN_FORMATS as readonly string[]).includes(f) : false);
+  const sort = f && (sp.sort === "runs" || sp.sort === "wickets") ? sp.sort : undefined;
+  const page = Math.max(1, Number(sp.page) || 1);
+  const who = women ? "women's " : "";
+  const q = new URLSearchParams({ ...(f ? { format: f } : {}), ...(sort ? { sort } : {}), ...(women ? { g: "w" } : {}), ...(page > 1 ? { page: String(page) } : {}) });
+  const path = `/players${q.size ? `?${q}` : ""}`;
+  const label = f ? `${women && f !== "WPL" ? "Women's " : ""}${FORMAT_LABEL[f]}` : "";
+  return pageMeta(f
+    ? {
+        title: sort ? `${label} most ${sort}: every player ranked` : `${label} players: matches, runs and wickets`,
+        description: `Every ${f === "WPL" ? "" : who}${FORMAT_LABEL[f]} player in the records, ranked by ${sort ?? "matches"}, with batting averages, strike rates, wickets and economy.`,
+        path, noindex: !!sp.q,
+      }
+    : {
+        title: women ? "Women's cricket players: stats and records" : "Cricket players: stats for every career since 2001",
+        description: women
+          ? "Search every woman who has batted or bowled in ODIs, T20Is and the WPL in the records, and rank them by matches, runs or wickets."
+          : "Search every player who has batted or bowled in Tests, ODIs, T20Is and the IPL since 2001, and rank them by matches, runs or wickets.",
+        path, noindex: !!sp.q,
+      });
+}
 
 export default async function PlayersPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;

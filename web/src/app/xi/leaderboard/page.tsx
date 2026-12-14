@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/blocks";
 import { LeaderboardView } from "@/components/xi/leaderboard";
+import { pageMeta } from "@/lib/site";
 import { XI_FORMATS, type XIFormat } from "@/lib/xi";
 
-export const metadata: Metadata = {
-  title: "Daily leaderboard — XI Builder",
+export const metadata: Metadata = pageMeta({
+  title: "Today's XI leaderboard",
   description: "Everyone gets the same eleven spins each day. Who drafted the XI that did best against the Greats?",
-};
+  path: "/xi/leaderboard",
+});
 
 type Props = { searchParams: Promise<{ format?: string; day?: string }> };
 

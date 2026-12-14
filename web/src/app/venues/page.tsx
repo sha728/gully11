@@ -5,8 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, fmt, type VenueSummary } from "@/lib/api";
 import { siteGender } from "@/lib/gender";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Grounds" };
+export const metadata: Metadata = pageMeta({
+  title: "Cricket grounds: scoring, chasing and records",
+  description: "Every ground in the records: average first-innings scores, how often chasing wins, what the toss is worth, and the leading batters and bowlers at each.",
+  path: "/venues",
+});
 
 export default async function VenuesPage({ searchParams }: { searchParams: Promise<{ q?: string; g?: string }> }) {
   const { q: raw, g } = await searchParams;

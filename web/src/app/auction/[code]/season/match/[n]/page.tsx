@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { PRIVATE } from "@/lib/site";
 import { notFound } from "next/navigation";
 import { SeasonMatch } from "@/components/auction/season-match";
 
 type Props = { params: Promise<{ code: string; n: string }>; searchParams: Promise<{ live?: string }> };
 
-export const metadata: Metadata = { title: "Season match" };
+export const metadata: Metadata = { title: "Season match", ...PRIVATE };
 
 export default async function SeasonMatchPage({ params, searchParams }: Props) {
   const { code, n } = await params;

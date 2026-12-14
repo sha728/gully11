@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { PRIVATE } from "@/lib/site";
 import { notFound, redirect } from "next/navigation";
 import { DraftBoard } from "@/components/xi/draft-board";
 import { NotFound } from "@/lib/api";
 import { xiApi, type Challenge, type DraftView } from "@/lib/xi";
 
-export const metadata: Metadata = { title: "Draft your XI" };
+export const metadata: Metadata = { title: "Draft your XI", ...PRIVATE };
 
 type Props = { params: Promise<{ id: string }> };
 

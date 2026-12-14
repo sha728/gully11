@@ -12,9 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, mainFormat, NotFound, overs, ROLE_LABEL, span,
+  api, displayName, FAMILY, fmt, FORMAT_LABEL, FORMATS, headline, mainFormat, NotFound, overs, ROLE_LABEL, span,
   type Format, type FormatStats, type PlayerProfile, type Ranks, type Rivals, type Splits, type VenueSplit,
 } from "@/lib/api";
+import { jsonLd, pageMeta, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ format?: string }> };
@@ -29,11 +30,19 @@ async function load(id: string): Promise<PlayerProfile> {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = await load((await params).id);
-  return {
-    title: displayName(p.player),
-    description: `${displayName(p.player)}: ${p.formats.map((f) => FORMAT_LABEL[f.format]).join(", ")} numbers, ball by ball.`,
-  };
+  const { id } = await params;
+  const p = await load(id);
+  const name = displayName(p.player);
+  const formats = p.formats.filter((f) => f.format !== "T20" && f.format !== "W-T20").map((f) => FORMAT_LABEL[f.format]);
+  const line = headline(p);
+  return pageMeta({
+    // "Virat Kohli: Test, ODI, T20I and IPL stats"
+    title: `${name}: ${formats.length ? `${formats.slice(0, -1).join(", ")}${formats.length > 1 ? " and " : ""}${formats.at(-1)} ` : ""}stats`,
+    description: `${name}${p.player.country ? ` (${p.player.country})` : ""}${line ? `: ${line}` : ""}. Season by season, phases, against pace and spin, and head-to-heads, ball by ball.`,
+    // Every format tab is the same page: one address for search.
+    path: `/players/${id}`,
+    ownImage: true,
+  });
 }
 
 const PHASE = { PP: "Powerplay", middle: "Middle", death: "Death" } as const;
@@ -105,6 +114,21 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   return (
     <div className="space-y-12">
       <PageSide gender={player.gender} />
+      {/* Who this page is about, for search engines: a person, the sport, the country. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+        "@context": "https://schema.org",
+        "@type": "ProfilePage",
+        url: `${SITE_URL}/players/${id}`,
+        mainEntity: {
+          "@type": "Person",
+          name: displayName(player),
+          ...(player.full_name && player.full_name !== displayName(player) ? { alternateName: player.full_name } : {}),
+          ...(player.country ? { nationality: { "@type": "Country", name: player.country } } : {}),
+          jobTitle: `${ROLE_LABEL[player.role]} (cricket)`,
+          knowsAbout: "Cricket",
+          description: headline(prof) || undefined,
+        },
+      })} />
       <div>
         <PageHeader
           kicker={[player.country, ROLE_LABEL[player.role], span(player.era_start, player.era_end)].filter(Boolean).join(" · ")}

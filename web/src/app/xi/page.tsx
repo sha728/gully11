@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader, Section } from "@/components/blocks";
 import { Button } from "@/components/ui/button";
+import { pageMeta } from "@/lib/site";
 import { XI_COPY, XI_FORMATS } from "@/lib/xi";
 
-export const metadata: Metadata = {
-  title: "XI Builder",
-  description: "Spin for an era and a nation, draft an XI, then play five matches against the Greats.",
-};
+export const metadata: Metadata = pageMeta({
+  title: "XI Builder: draft a cricket XI across eras",
+  description: "Spin for an era and a nation, draft an XI from real players in Tests, ODIs, T20Is or the IPL, then play a five-match series against the Greats. A new daily challenge every day.",
+  path: "/xi",
+});
 
 const STEPS = [
   ["Spin", "Hit spin eleven times. Each lands on a decade and a nation, or an IPL franchise and era."],

@@ -1,5 +1,6 @@
 import { PageSide } from "@/components/gender-switch";
 import type { Metadata } from "next";
+import { jsonLd, pageMeta, SITE_URL } from "@/lib/site";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bar, FormatTabs, Nothing, PageHeader, Scoreboard, Section } from "@/components/blocks";
@@ -22,7 +23,15 @@ async function load(id: string, format?: Format): Promise<VenuePage> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const v = await load((await params).id);
-  return { title: v.venue.name, description: `Scoring, chasing and the leading players at ${v.venue.name}.` };
+  const { name, city, matches, first_match, last_match } = v.venue;
+  const where = city && !name.includes(city) ? `${name}, ${city}` : name;
+  const formats = v.formats.filter((f) => f.format !== "T20" && f.format !== "W-T20").map((f) => FORMAT_LABEL[f.format]).filter((x, i, all) => all.indexOf(x) === i);
+  return pageMeta({
+    title: `${where}: records, average scores and stats`,
+    description: `${fmt(matches)} matches at ${where} since ${first_match.slice(0, 4)}${formats.length ? ` (${formats.join(", ")})` : ""}: average first-innings score, how often chasing wins, the toss, and the leading batters and bowlers. Last match ${last_match.slice(0, 4)}.`,
+    path: `/venues/${(await params).id}`,
+    ownImage: true,
+  });
 }
 
 const th = "label h-9";
@@ -49,6 +58,14 @@ export default async function VenueView({ params, searchParams }: Props) {
   return (
     <div className="space-y-12">
       {format && <PageSide gender={genderOf(format)} />}
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+        "@context": "https://schema.org",
+        "@type": "StadiumOrArena",
+        name: venue.name,
+        url: `${SITE_URL}/venues/${id}`,
+        ...(venue.city ? { address: { "@type": "PostalAddress", addressLocality: venue.city } } : {}),
+        sport: "Cricket",
+      })} />
       <div>
         <PageHeader
           kicker={[venue.city, `${fmt(venue.matches)} matches`, `${venue.first_match.slice(0, 4)}–${venue.last_match.slice(0, 4)}`].filter(Boolean).join(" · ")}

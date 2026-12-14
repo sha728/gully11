@@ -11,9 +11,10 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # POSTGRES_PASSWORD comes from deploy/.env, which setup.sh writes on the server.
+    env_file: .env
     environment:
       POSTGRES_USER: whatifxi
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
       POSTGRES_DB: whatifxi
     volumes:
       - pgdata:/var/lib/postgresql/data

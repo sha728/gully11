@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { PageHeader, Section } from "@/components/blocks";
 import { CreateRoom, JoinRoom } from "@/components/auction/room-forms";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "IPL Auction",
-  description: "Run an IPL mega auction with friends or against AI franchises: real purse, squad and overseas rules, live bidding.",
-};
+export const metadata: Metadata = pageMeta({
+  title: "IPL auction game: bid with friends, then play the season",
+  description: "Run an IPL mega auction with friends or against AI franchises: ₹120 crore purses, squad and overseas rules, live bidding. Then take your squad through a simulated season.",
+  path: "/auction",
+});
 
 const RULES = [
   ["₹120 cr", "purse per franchise"],

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PRIVATE } from "@/lib/site";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Nothing } from "@/components/blocks";
@@ -6,7 +7,7 @@ import { CaptainMatch } from "@/components/xi/captain-match";
 import { NotFound } from "@/lib/api";
 import { XI_COPY, xiApi, type DraftView, type LiveMatch } from "@/lib/xi";
 
-export const metadata: Metadata = { title: "Captain your XI — XI Builder" };
+export const metadata: Metadata = { title: "Captain your XI — XI Builder", ...PRIVATE };
 
 type Props = { params: Promise<{ id: string; n: string }> };
 

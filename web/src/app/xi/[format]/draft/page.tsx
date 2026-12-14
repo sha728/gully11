@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { PRIVATE } from "@/lib/site";
 import { notFound } from "next/navigation";
 import { StartDraft } from "@/components/xi/start-draft";
 import { XI_FORMATS, type XIFormat } from "@/lib/xi";
 
-export const metadata: Metadata = { title: "Draft your XI" };
+export const metadata: Metadata = { title: "Draft your XI", ...PRIVATE };
 
 type Props = {
   params: Promise<{ format: string }>;

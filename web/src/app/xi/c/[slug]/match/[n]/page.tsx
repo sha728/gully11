@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, ArrowRightIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
+import { PRIVATE } from "@/lib/site";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Scoreboard } from "@/components/blocks";
@@ -10,7 +11,7 @@ import { XI_COPY, xiApi } from "@/lib/xi";
 
 type Props = { params: Promise<{ slug: string; n: string }>; searchParams: Promise<{ live?: string; vs?: string }> };
 
-export const metadata: Metadata = { title: "Match day — XI Builder" };
+export const metadata: Metadata = { title: "Match day — XI Builder", ...PRIVATE };
 
 export default async function MatchPage({ params, searchParams }: Props) {
   const { slug, n: raw } = await params;

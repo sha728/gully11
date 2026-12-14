@@ -366,3 +366,16 @@ export interface Rivals {
   bunnies: Meeting[];
   punished_by: Meeting[];
 }
+
+/** One line of a player's numbers in their main format, for search snippets. */
+export function headline(prof: PlayerProfile): string {
+  const main = mainFormat(prof.formats);
+  const s = prof.formats.find((f) => f.format === main);
+  if (!s) return "";
+  const women = prof.player.gender === "female" && main !== "WPL" ? "women's " : "";
+  const bat = `${fmt(s.runs)} runs at ${s.bat_avg?.toFixed(2) ?? "–"}${s.bat_sr ? `, strike rate ${s.bat_sr.toFixed(1)}` : ""}`;
+  const bowl = `${fmt(s.wickets)} wickets at ${s.bowl_avg?.toFixed(2) ?? "–"}${s.bowl_econ ? `, economy ${s.bowl_econ.toFixed(2)}` : ""}`;
+  const bowler = prof.player.role === "BOWL" || (prof.player.role === "AR" && s.wickets * 20 > s.runs);
+  const parts = prof.player.role === "AR" ? [bat, bowl] : bowler ? [bowl] : [bat];
+  return `${parts.join("; ")} in ${fmt(s.matches)} ${women}${FORMAT_LABEL[main!]} matches`;
+}

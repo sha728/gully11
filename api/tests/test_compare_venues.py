@@ -166,3 +166,14 @@ def test_game_state_metrics(client):
     bumrah = pid(client, "jasprit bumrah", "IPL")
     b = {m["key"]: m for m in client.get(f"/api/v1/players/{bumrah}/ranks", params={"format": "IPL"}).json()["metrics"]}
     assert b["wins_added_bowl"]["percentile"] > 90 and b["impact_bowl"]["percentile"] > 90
+
+
+def test_sitemap_lists_established_players_and_grounds(client):
+    r = client.get("/api/v1/sitemap")
+    assert r.status_code == 200
+    body = r.json()
+    ids = {p["id"] for p in body["players"]}
+    assert "ba607b88" in ids                      # Kohli
+    assert len(body["players"]) > 1000
+    assert len(body["venues"]) > 100
+    assert "wankhede-stadium" in body["venues"]

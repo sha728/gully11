@@ -29,6 +29,9 @@ everyone in it goes idle long enough for that to happen.
 4. **Vercel** (signed in with GitHub): Add New → Project → `sha728/gully11`, Root
    Directory `web`, project name `gully11-dev`, environment variable
    `NEXT_PUBLIC_API_URL` = `https://<service>.onrender.com/api/v1`. Deploy.
+   Once a custom domain is attached, add `NEXT_PUBLIC_SITE_URL` = `https://<domain>`
+   and redeploy: canonical addresses, the sitemap and link-preview pictures use it
+   (until then they use Vercel's production address).
 
 After that, every merge to `main` redeploys both.
 

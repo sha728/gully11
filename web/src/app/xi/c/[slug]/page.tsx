@@ -1,5 +1,6 @@
 import { ArrowRightIcon, ShuffleIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Scoreboard, Section } from "@/components/blocks";
@@ -25,7 +26,10 @@ async function load(slug: string): Promise<Challenge> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await load((await params).slug);
-  return { title: `${c.result.verdict} — XI Builder`, description: `An XI drafted across eras, ${c.result.verdict.toLowerCase()} against the ${c.opponent}.` };
+  // A shared result: made for link previews, not search results.
+  return {
+    ...pageMeta({ title: `${c.result.verdict} — XI Builder`, description: `An XI drafted across eras, ${c.result.verdict.toLowerCase()} against the ${c.opponent}.`, noindex: true }),
+  };
 }
 
 const MINE = "Your XI";

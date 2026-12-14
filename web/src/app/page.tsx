@@ -1,13 +1,15 @@
-import { ArrowRightIcon, ArrowUpRightIcon, GameControllerIcon, GavelIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon, GavelIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { cookies } from "next/headers";
 import Link from "next/link";
-import { Bar, Section } from "@/components/blocks";
+import { Section } from "@/components/blocks";
+import { GamesDock } from "@/components/games-dock";
 import { QuickPlay } from "@/components/quick-play";
 import { SearchTrigger } from "@/components/search-palette";
+import { type Board, Scoreboard } from "@/components/scoreboard";
 import { Button } from "@/components/ui/button";
 import {
-  api, displayName, fmt, type PlayerSummary, type Ranks, type SearchResult, type VenueSummary,
+  api, displayName, fmt, type Format, type Gender, type SearchResult, type VenueSummary,
 } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 // Render on request rather than at build time, so building (CI, deploys) never needs
 // a live API. API responses are still cached for an hour in production (lib/api.ts).
@@ -28,15 +30,32 @@ const MATCHUPS = [
   { href: "/compare?a=ba607b88&b=740742ef&format=IPL", a: "Kohli", b: "Rohit", f: "IPL" },
 ];
 
-// The games dock pinned to the bottom of the home page: every game, one line each.
-const GAMES = [
-  { href: "/xi", art: "xi", title: "XI Builder", line: "Draft across eras, then play the Greats" },
-  { href: "/xi/T20I/draft?daily=1", art: "daily", title: "Today's XI", line: "One draw a day, same for everyone" },
-  { href: "/auction", art: "auction", title: "Auction", line: "Outbid friends or bots for a squad" },
-  { href: "/auction?mode=squads", art: "season", title: "Season", line: "A real IPL squad, 14 matches and playoffs" },
+// What each game asks of you, in order. Numbers follow the rules in the API
+// (xi/service.py, auction/rules.json, season/).
+const HOW = [
+  { kicker: "XI Builder", title: "Draft across eras", art: "xi", href: "/xi", cta: "Draft an XI",
+    line: "Build one XI from any era, then take on the all-time Greats.",
+    steps: [
+      "Pick Tests, ODIs, T20Is or the IPL. Each spin lands on an era and a nation (a franchise in the IPL).",
+      "Take up to four players from a spin, or pass. Eleven spins fill eleven batting slots; the keeper bats in the top six.",
+      "Play a five-match series against the Greats, ball by ball. In T20s you can captain it yourself.",
+    ],
+    note: "Today's XI: the same draw for everyone each day, with a leaderboard." },
+  { kicker: "Auction", title: "Outbid the room", art: "auction", href: "/auction", cta: "Host an auction",
+    line: "Build a squad against friends, bots or both, with real IPL rules.",
+    steps: [
+      "Host a mega auction or replay the real 2026 one. Friends join with a six-letter code.",
+      "Bid live: ₹120 crore each in a mega auction, the real purses in the replay. Squads of 18 to 25, eight overseas at most; bots run every franchise nobody took.",
+      "Take the squad you built into a full season.",
+    ] },
+  { kicker: "Season", title: "Skip to the season", art: "season", href: "/auction?mode=squads", cta: "Play a season",
+    line: "No auction: take a real IPL 2026 squad straight into the league.",
+    steps: [
+      "Pick a franchise and its real squad.",
+      "Name your XI, captain and Impact Player before each match.",
+      "Play the league and the playoffs: watch your matches live ball by ball, or skip ahead to the table.",
+    ] },
 ];
-
-const TEAMS = ["CSK", "MI", "RCB", "KKR", "SRH", "RR", "DC", "PBKS", "GT", "LSG"];
 
 // How a room works, for the "Play with friends" band.
 const STEPS = [
@@ -55,6 +74,8 @@ const STEPS = [
 ];
 
 export default async function Home() {
+  // The scoreboard follows the Men / Women switch (its cookie); the rest stays men's for now.
+  const gender: Gender = (await cookies()).get("gully_g")?.value === "w" ? "female" : "male";
   const [iplRuns, iplWkts, testRuns, testWkts, grounds] = await Promise.all([
     api<SearchResult>("/players", { format: "IPL", sort: "runs", limit: 5 }),
     api<SearchResult>("/players", { format: "IPL", sort: "wickets", limit: 5 }),
@@ -62,21 +83,12 @@ export default async function Home() {
     api<SearchResult>("/players", { format: "Test", sort: "wickets", limit: 5 }),
     api<VenueSummary[]>("/venues", { limit: 6 }),
   ]);
-  // Live samples for the feature cards; a card just goes without if a call fails.
-  const bumrahRanks = await api<Ranks>("/players/462411b3/ranks", { format: "IPL" }).catch(() => null);
-  const bumrah = bumrahRanks?.metrics.filter((m) => m.key === "wins_added_bowl" || m.key === "impact_bowl") ?? null;
-  const top = iplRuns.items[0];
-  const ticker = [
-    ...iplRuns.items.map((p) => `IPL runs · ${displayName(p)} ${fmt(p.runs)}`),
-    ...iplWkts.items.map((p) => `IPL wickets · ${displayName(p)} ${fmt(p.wickets)}`),
-    ...testRuns.items.map((p) => `Test runs since 2001 · ${displayName(p)} ${fmt(p.runs)}`),
-    ...testWkts.items.map((p) => `Test wickets since 2001 · ${displayName(p)} ${fmt(p.wickets)}`),
-  ];
+  const boards = await scoreboards(gender, { IPL: [iplRuns, iplWkts], Test: [testRuns, testWkts] });
 
   return (
     <div className="space-y-16">
       {/* Hero */}
-      <section className="-mt-8 grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+      <section className="-mt-8 grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-start">
         <div>
           <div className="label mb-4">Stats and games · men&apos;s and women&apos;s cricket · every ball since 2001</div>
           <h1 className="font-display text-[clamp(3rem,8.5vw,7rem)] leading-[0.84] font-black tracking-tight whitespace-nowrap uppercase">
@@ -108,75 +120,37 @@ export default async function Home() {
           </div>
         </div>
 
-        {/* Ground scoreboard: always dark, like the one at the ground */}
-        <Link href={`/players/${top.id}?format=IPL`}
-          className="group relative block overflow-hidden bg-[oklch(0.17_0.01_150)] p-6 text-[oklch(0.93_0.012_85)] ring-1 ring-black/10">
-          <div className="flex items-center justify-between font-mono text-[11px] tracking-widest uppercase opacity-70">
-            <span>IPL · most runs</span>
-            <span className="flex items-center gap-1.5"><span className="size-1.5 animate-pulse rounded-full bg-[oklch(0.67_0.19_27)]" />2008–2026</span>
-          </div>
-          <div className="mt-6 font-display text-[clamp(4.5rem,10vw,7.5rem)] leading-none font-black text-[oklch(0.67_0.19_27)] tnum">
-            {fmt(top.runs)}
-          </div>
-          <div className="mt-2 font-display text-3xl font-bold uppercase">{displayName(top)}</div>
-          <div className="mt-6 grid grid-cols-3 gap-px bg-white/10 font-mono text-xs">
-            {[["Mat", fmt(top.format_matches)], ["Avg", fmt(top.bat_avg, 2)], ["SR", fmt(top.bat_sr, 1)]].map(([k, v]) => (
-              <div key={k} className="bg-[oklch(0.17_0.01_150)] py-2">
-                <div className="opacity-60">{k}</div>
-                <div className="mt-0.5 text-lg tnum">{v}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-5 space-y-1.5 font-mono text-xs">
-            {iplRuns.items.slice(1, 5).map((p, i) => (
-              <div key={p.id} className="flex items-baseline gap-3 opacity-80">
-                <span className="w-4 opacity-50 tnum">{i + 2}</span>
-                <span className="flex-1 truncate">{displayName(p)}</span>
-                <span className="tnum">{fmt(p.runs)}</span>
-              </div>
-            ))}
-          </div>
-          <ArrowUpRightIcon className="absolute top-6 right-6 size-5 opacity-0 transition-opacity group-hover:opacity-70" />
-        </Link>
+        <Scoreboard key={gender} boards={boards} />
       </section>
 
-      {/* What's here */}
-      <Section n={1} title="What you can do">
-        <div className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2 xl:grid-cols-4">
-          <Feature href="/players/462411b3?format=IPL" kicker="Players" title="Every career, ranked"
-            line="Seasons, phases, splits, and what each player is worth to a win.">
-            {bumrah ? (
-              <div className="space-y-2.5">
-                <div className="font-mono text-[11px] text-muted-foreground">Jasprit Bumrah · IPL · bowling</div>
-                {bumrah.map((m) => <RankLine key={m.key} label={m.label} value={m.value} pct={m.percentile} />)}
+      {/* How each game plays: the dock at the bottom is the quick way in, this says what you'd be doing */}
+      <Section n={1} title="How the games work">
+        <div className="grid grid-cols-1 gap-px border bg-border lg:grid-cols-3">
+          {HOW.map((g) => (
+            <article key={g.title} className="flex flex-col gap-5 bg-card p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="label">{g.kicker}</div>
+                  <h3 className="mt-1 font-display text-3xl leading-none font-black uppercase">{g.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">{g.line}</p>
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element -- small fixed-size render */}
+                <img src={`/art/games/${g.art}.webp`} alt="" width={96} height={96} className="-mt-2 -mr-2 size-24 shrink-0" />
               </div>
-            ) : null}
-          </Feature>
-          <Feature href="/xi" kicker="XI Builder" title="Draft across eras"
-            line="Spin for a team and an era, fill eleven slots, then play the Greats.">
-            <ol className="grid max-w-60 grid-cols-6 gap-1" aria-hidden>
-              {Array.from({ length: 11 }, (_, i) => (
-                <li key={i} className={cn("grid aspect-square place-items-center border font-mono text-[10px]",
-                  i < 4 ? "border-foreground/40 bg-foreground text-background" : "text-muted-foreground")}>{i + 1}</li>
-              ))}
-            </ol>
-          </Feature>
-          <Feature href="/auction" kicker="Auction" title="Outbid the room"
-            line="A mega auction, or the real 2026 auction replayed, against friends or bots.">
-            <div className="border-l-2 border-signal pl-3 font-mono text-[11px]">
-              <div className="text-muted-foreground">Abu Dhabi, Dec 2025 · top buy</div>
-              <div className="mt-1 text-sm text-foreground">Cameron Green</div>
-              <div><span className="text-signal">SOLD</span> · KKR · ₹25.2 cr</div>
-            </div>
-          </Feature>
-          <Feature href="/auction?mode=squads" kicker="Season" title="Skip to the season"
-            line="Take a real IPL 2026 squad, pick your XI, play 14 matches and the playoffs.">
-            <div className="flex flex-wrap gap-1" aria-hidden>
-              {TEAMS.map((t) => (
-                <span key={t} className="w-10 bg-foreground py-0.5 text-center font-mono text-[9px] font-bold text-background">{t}</span>
-              ))}
-            </div>
-          </Feature>
+              <ol className="flex-1 space-y-3">
+                {g.steps.map((step, i) => (
+                  <li key={i} className="flex gap-3 text-sm">
+                    <span className="grid size-6 shrink-0 place-items-center bg-foreground font-mono text-[11px] font-bold text-background">{i + 1}</span>
+                    <span className="pt-0.5">{step}</span>
+                  </li>
+                ))}
+              </ol>
+              {g.note && <p className="border-l-2 border-signal pl-3 text-xs text-muted-foreground">{g.note}</p>}
+              <Button asChild size="lg" variant="outline" className="h-11 w-full font-mono uppercase sm:w-fit">
+                <Link href={g.href}>{g.cta}<ArrowRightIcon /></Link>
+              </Button>
+            </article>
+          ))}
         </div>
       </Section>
 
@@ -232,132 +206,67 @@ export default async function Home() {
         </ol>
       </section>
 
-      {/* Ticker */}
-      <div className="-mx-4 overflow-hidden border-y bg-card py-2.5 sm:-mx-6" aria-label="Leaders">
-        <div className="ticker-track flex w-max gap-10 font-mono text-xs whitespace-nowrap">
-          {[...ticker, ...ticker].map((t, i) => (
-            <span key={i} className="flex items-center gap-10">
-              <span>{t}</span><span className="text-signal">●</span>
-            </span>
+      {/* The one list the scoreboard doesn't cover */}
+      <Section n={3} title="Busiest grounds">
+        <ol className="grid grid-cols-1 gap-px border bg-border sm:grid-cols-2 lg:grid-cols-5">
+          {grounds.slice(0, 5).map((v, i) => (
+            <li key={v.id} className="bg-card">
+              <Link href={`/venues/${v.id}`} className="group flex h-full items-baseline gap-3 p-4 transition-colors hover:bg-accent lg:flex-col lg:gap-1">
+                <span className="w-5 font-display text-xl font-bold text-muted-foreground tnum">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium group-hover:text-signal">{v.name}</span>
+                  <span className="label normal-case tracking-normal">{v.city}</span>
+                </span>
+                <span className="font-mono text-sm tnum">{fmt(v.matches)}<span className="ml-1 text-[10px] text-muted-foreground">matches</span></span>
+              </Link>
+            </li>
           ))}
-        </div>
-      </div>
-
-      {/* Leaderboards */}
-      <div className="grid grid-cols-1 gap-12 md:grid-cols-2 xl:grid-cols-4">
-        <Leaders n={3} title="IPL wickets" rows={iplWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="IPL" more="/players?format=IPL" />
-        <Leaders n={4} title="Test runs" rows={testRuns.items} value={(p) => fmt(p.runs)} unit="runs" format="Test" more="/players?format=Test" />
-        <Leaders n={5} title="Test wickets" rows={testWkts.items} value={(p) => fmt(p.wickets)} unit="wkts" format="Test" more="/players?format=Test" />
-        <Section n={6} title="Busiest grounds">
-          <ol className="divide-y border-y">
-            {grounds.slice(0, 5).map((v, i) => (
-              <li key={v.id}>
-                <Link href={`/venues/${v.id}`} className="group flex items-baseline gap-3 py-2.5">
-                  <span className="w-5 font-display text-xl font-bold text-muted-foreground tnum">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium group-hover:text-signal">{v.name}</span>
-                    <span className="label normal-case tracking-normal">{v.city}</span>
-                  </span>
-                  <span className="font-mono text-sm tnum">{fmt(v.matches)}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <Link href="/venues" className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">
-            All grounds <ArrowRightIcon className="size-3" />
-          </Link>
-        </Section>
-      </div>
+        </ol>
+        <Link href="/venues" className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">
+          All grounds <ArrowRightIcon className="size-3" />
+        </Link>
+      </Section>
 
       <GamesDock />
     </div>
   );
 }
 
-/** Pinned to the bottom while the home page scrolls; settles above the site footer. */
-function GamesDock() {
-  return (
-    <nav aria-label="Games"
-      className="sticky bottom-0 z-30 -mx-4 flex items-stretch border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:-mx-6">
-      <div className="hidden items-center gap-2 border-r px-4 font-mono text-[11px] tracking-widest text-signal uppercase sm:flex sm:px-6">
-        <GameControllerIcon weight="fill" className="size-4" />Play
-      </div>
-      <ul className="flex min-w-0 flex-1 snap-x overflow-x-auto [scrollbar-width:none]">
-        {GAMES.map((g) => (
-          <li key={g.href} className="min-w-52 flex-1 snap-start border-r last:border-r-0">
-            <Link href={g.href} className="group flex h-full items-center gap-3 px-3 py-2 transition-colors hover:bg-accent sm:px-4">
-              {/* eslint-disable-next-line @next/next/no-img-element -- tiny fixed-size render */}
-              <img src={`/art/games/${g.art}-160.webp`} alt="" width={44} height={44}
-                className="size-11 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-[-4deg]" />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2 font-display text-lg leading-tight font-bold uppercase group-hover:text-signal">
-                  {g.title}<ArrowRightIcon className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">{g.line}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+// The records the scoreboard works through, per side, and where each one's data starts.
+const BOARDS: Record<Gender, [Format, "runs" | "wickets"][]> = {
+  male: [["IPL", "runs"], ["IPL", "wickets"], ["Test", "runs"], ["Test", "wickets"], ["ODI", "runs"], ["T20I", "runs"]],
+  female: [["WPL", "runs"], ["WPL", "wickets"], ["W-ODI", "runs"], ["W-ODI", "wickets"], ["W-T20I", "runs"], ["W-T20I", "wickets"]],
+};
+const SINCE: Partial<Record<Format, number>> = {
+  Test: 2001, ODI: 2002, T20I: 2005, IPL: 2008, WPL: 2023, "W-ODI": 2007, "W-T20I": 2009,
+};
+const LABEL: Partial<Record<Format, string>> = { Test: "Test", "W-ODI": "ODI", "W-T20I": "T20I" };
+
+/** Top five for each record, formatted for the board. Lists the page already
+    fetched are reused; a record whose call fails is left out. */
+async function scoreboards(gender: Gender, have: Partial<Record<Format, [SearchResult, SearchResult]>>): Promise<Board[]> {
+  const lists = await Promise.all(BOARDS[gender].map(([format, sort]) =>
+    have[format]?.[sort === "runs" ? 0 : 1]
+      ?? api<SearchResult>("/players", { format, sort, limit: 5 }).catch(() => null)));
+  return BOARDS[gender].flatMap(([format, sort], n) => {
+    const [top, ...rest] = lists[n]?.items ?? [];
+    if (!top) return [];
+    const runs = sort === "runs";
+    const q = `?format=${encodeURIComponent(format)}`;
+    return [{
+      key: `${format}-${sort}`,
+      title: `${LABEL[format] ?? format} · most ${sort}`,
+      since: `since ${SINCE[format] ?? ""}`,
+      href: `/players/${top.id}${q}`,
+      value: fmt(runs ? top.runs : top.wickets),
+      name: displayName(top),
+      stats: runs
+        ? [["Mat", fmt(top.format_matches)], ["Avg", fmt(top.bat_avg, 2)], ["SR", fmt(top.bat_sr, 1)]]
+        : [["Mat", fmt(top.format_matches)], ["Per match", fmt(top.wickets && top.format_matches ? top.wickets / top.format_matches : null, 2)], ["Econ", fmt(top.bowl_econ, 2)]],
+      rest: rest.slice(0, 4).map((p) => ({
+        id: p.id, href: `/players/${p.id}${q}`, name: displayName(p), value: fmt(runs ? p.runs : p.wickets),
+      })),
+    }];
+  });
 }
 
-function Leaders({ n, title, rows, value, unit, format, more }: {
-  n: number; title: string; rows: PlayerSummary[]; value: (p: PlayerSummary) => string;
-  unit: string; format: string; more: string;
-}) {
-  return (
-    <Section n={n} title={title}>
-      <ol className="divide-y border-y">
-        {rows.map((p, i) => (
-          <li key={p.id}>
-            <Link href={`/players/${p.id}?format=${format}`} className="group flex items-baseline gap-3 py-2.5">
-              <span className="w-5 font-display text-xl font-bold text-muted-foreground tnum">{i + 1}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium group-hover:text-signal">{displayName(p)}</span>
-                <span className="label normal-case tracking-normal">{p.country ?? "—"}</span>
-              </span>
-              <span className="font-mono text-sm tnum">{value(p)}<span className="ml-1 text-[10px] text-muted-foreground">{unit}</span></span>
-            </Link>
-          </li>
-        ))}
-      </ol>
-      <Link href={more} className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">
-        Everyone <ArrowRightIcon className="size-3" />
-      </Link>
-    </Section>
-  );
-}
-
-/** One of the five ways in: a live sample of the feature, then what it is. */
-function Feature({ href, kicker, title, line, children }: {
-  href: string; kicker: string; title: string; line: string; children: React.ReactNode;
-}) {
-  return (
-    <Link href={href} className="group flex flex-col justify-between gap-6 bg-card p-5 transition-colors hover:bg-accent">
-      <div className="min-h-24">{children}</div>
-      <div>
-        <div className="label">{kicker}</div>
-        <div className="mt-1 flex items-center justify-between gap-2 font-display text-2xl leading-none font-bold uppercase">
-          {title}<ArrowRightIcon className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-        </div>
-        <p className="mt-2 text-sm text-muted-foreground">{line}</p>
-      </div>
-    </Link>
-  );
-}
-
-function RankLine({ label, value, pct }: { label: string; value: number | null; pct: number | null }) {
-  const top = pct == null ? null : Math.max(1, Math.round(100 - pct));
-  return (
-    <div>
-      <div className="mb-1 flex justify-between font-mono text-[11px] tnum">
-        <span>{label}</span>
-        <span>{value == null ? "–" : `${value > 0 ? "+" : ""}${fmt(value, 2)}`}
-          {top != null && <span className="ml-2 text-signal">top {top}%</span>}</span>
-      </div>
-      <Bar value={pct ?? 0} />
-    </div>
-  );
-}

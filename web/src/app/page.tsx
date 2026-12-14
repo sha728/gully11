@@ -17,14 +17,14 @@ import { jsonLd, pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   ...pageMeta({
-    title: "Selector XI — cricket stats, ball by ball, and games",
+    title: "What If XI — cricket stats, ball by ball, and games",
     description:
       "Ball-by-ball cricket stats since 2001 for Tests, ODIs, T20Is, the IPL and women's cricket: player pages, " +
       "head-to-heads and ground records. Then draft an XI across eras, run an IPL auction or play a season.",
     path: "/",
   }),
-  // The home page's title stands alone, without the "— Selector XI" suffix.
-  title: { absolute: "Selector XI — cricket stats, ball by ball, and games" },
+  // The home page's title stands alone, without the "— What If XI" suffix.
+  title: { absolute: "What If XI — cricket stats, ball by ball, and games" },
 };
 
 // Render on request rather than at build time, so building (CI, deploys) never needs

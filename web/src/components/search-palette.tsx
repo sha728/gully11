@@ -126,7 +126,7 @@ export function SearchPaletteProvider({ children }: { children: React.ReactNode 
   return (
     <Ctx.Provider value={{ open: () => setOpen(true) }}>
       {children}
-      <CommandDialog open={open} onOpenChange={setOpen} title="Search Selector XI"
+      <CommandDialog open={open} onOpenChange={setOpen} title="Search What If XI"
         description="Find a player or a ground" className="sm:max-w-xl">
         {/* Results come from the API already ranked, so cmdk's own filter stays off. */}
         <Command shouldFilter={false}>

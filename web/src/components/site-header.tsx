@@ -22,13 +22,13 @@ const NAV = [
 
 export function Wordmark() {
   return (
-    <Link href="/" className="group flex items-center gap-2" aria-label="Selector XI home">
+    <Link href="/" className="group flex items-center gap-2" aria-label="What If XI home">
       {/* a ball with its seam */}
       <span className="relative grid size-5 place-items-center rounded-full bg-signal">
         <span className="absolute inset-y-0.5 w-px border-l border-dashed border-signal-foreground/70" />
       </span>
       <span className="font-display text-2xl leading-none font-extrabold tracking-tight whitespace-nowrap uppercase">
-        Selector<span className="text-signal">XI</span>
+        Whatif <span className="text-signal">XI</span>
       </span>
     </Link>
   );

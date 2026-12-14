@@ -1,7 +1,7 @@
 [project]
 name = "gully-pipeline"
 version = "0.1.0"
-description = "Cricsheet ingestion and aggregation for Selector XI"
+description = "Cricsheet ingestion and aggregation for What If XI"
 requires-python = ">=3.12"
 dependencies = [
     "pyarrow>=17",

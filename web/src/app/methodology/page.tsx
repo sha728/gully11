@@ -11,7 +11,7 @@ export const revalidate = 3600;
 
 export const metadata: Metadata = pageMeta({
   title: "How the numbers work: sources, coverage and methods",
-  description: "Where Selector XI's cricket statistics come from, which matches they cover and when they were last updated, and how rankings, Wins added, Impact, par and the match engine are worked out.",
+  description: "Where What If XI's cricket statistics come from, which matches they cover and when they were last updated, and how rankings, Wins added, Impact, par and the match engine are worked out.",
   path: "/methodology",
 });
 

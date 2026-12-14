@@ -3,7 +3,7 @@ import { card, OG_SIZE } from "@/lib/og";
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
-export const alt = "Ground records on Selector XI";
+export const alt = "Ground records on What If XI";
 
 /** The ground's busiest format: what a first innings is worth and how chasing goes. */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {

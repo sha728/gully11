@@ -27,18 +27,22 @@ import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ format?: string }> };
 
-async function load(id: string): Promise<PlayerProfile> {
+// Only the format on screen: seasons, phases and grounds for every format at once are
+// several times the data (the API falls back to their main format by itself).
+const formatParam = (f?: string) => ((FORMATS as readonly string[]).includes(f ?? "") ? f! : "main");
+
+async function load(id: string, format?: string): Promise<PlayerProfile> {
   try {
-    return await api<PlayerProfile>(`/players/${encodeURIComponent(id)}`);
+    return await api<PlayerProfile>(`/players/${encodeURIComponent(id)}`, { format: formatParam(format) });
   } catch (e) {
     if (e instanceof NotFound) notFound();
     throw e;
   }
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { id } = await params;
-  const p = await load(id);
+  const p = await load(id, (await searchParams).format);
   const name = displayName(p.player);
   const formats = p.formats.filter((f) => f.format !== "T20" && f.format !== "W-T20").map((f) => FORMAT_LABEL[f.format]);
   const line = headline(p);
@@ -63,7 +67,7 @@ const th = "label h-9";
 export default async function PlayerPage({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
-  const prof = await load(id);
+  const prof = await load(id, sp.format);
   const rivalsFor = mainFormat(prof.formats);
   const wanted = (sp.format as Format) ?? rivalsFor;
   // Rivals load alongside; the page still renders if they fail.

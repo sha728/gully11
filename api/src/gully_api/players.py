@@ -167,11 +167,14 @@ def search_players(
 def get_player(
     player_id: str,
     conn=Depends(get_conn),
-    format: Format | None = None,
+    format: Format | Literal["main"] | None = None,
 ) -> PlayerProfile:
     """Profile: identity plus career stats by format, by season, and by phase.
 
-    ``format`` narrows the season and phase lists (career-by-format is always full).
+    ``format`` narrows the season, phase, dismissal and ground lists (career-by-format
+    is always full). ``main``, or a format they never played, means their main one:
+    a profile page shows one format at a time, and the full set is five times the
+    data for nothing.
     """
     player = conn.execute(
         "SELECT id, name, full_name, wikipedia_title, unique_name, cricinfo_id, country, role, batting_hand, "
@@ -182,14 +185,15 @@ def get_player(
     if player is None:
         raise HTTPException(status_code=404, detail="Player not found")
 
-    fmt_filter = "AND format = %(format)s" if format else ""
-    params = {"id": player_id, "format": format}
-
     formats = conn.execute(
         "SELECT * FROM player_format_stats WHERE player_id = %(id)s "
         f"ORDER BY array_position({FORMAT_ORDER}, format)",
-        params,
+        {"id": player_id},
     ).fetchall()
+    if format is not None:
+        format = resolve_format(format, formats)
+    fmt_filter = "AND format = %(format)s" if format else ""
+    params = {"id": player_id, "format": format}
     seasons = conn.execute(
         f"SELECT * FROM player_season_stats WHERE player_id = %(id)s {fmt_filter} "
         "ORDER BY format, season",
@@ -238,6 +242,17 @@ def get_player(
         venues=strip(venues),
         matchups=mu.for_player(conn, player_id),
     )
+
+
+def resolve_format(asked: str, formats: list[dict[str, Any]]) -> str | None:
+    """The format to narrow a profile to: the one asked for if they played it, else
+    their main one, the format with most matches, preferring a format of its own over
+    the all-T20 roll-up (as the site's mainFormat does)."""
+    played = [f["format"] for f in formats]
+    if asked in played:
+        return asked
+    own = [f for f in formats if f["format"] not in ("T20", "W-T20")] or formats
+    return max(own, key=lambda f: f["matches"])["format"] if own else None
 
 
 def merge_renamed(rows: list[dict[str, Any]]) -> list[TeamSpan]:

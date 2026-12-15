@@ -80,7 +80,7 @@ IPv4 address Uvicorn listens on.
 
 ## Deploying
 
-The dev site runs on Vercel (web), Render (API) and Neon (Postgres), all on free plans: see [docs/deploy.md](docs/deploy.md).
+The dev site runs on Vercel (web), Render (API) and Aiven (Postgres), all on free plans, plus Hostinger (web): see [docs/deploy.md](docs/deploy.md).
 
 ## CI
 

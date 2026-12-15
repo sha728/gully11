@@ -12,7 +12,7 @@
 #
 # Only your local database changes. To put the new data on the live site, run
 #   .\api\scripts\copy_db.ps1
-# yourself afterwards (it asks for the Neon connection string).
+# yourself afterwards (it asks for the Aiven Service URI).
 #
 # Needs Docker Desktop running (local Postgres) and WIKIMEDIA_CONTACT in .env.
 # Each run writes a log to pipeline\data\refresh-logs\.

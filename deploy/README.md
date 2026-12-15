@@ -2,7 +2,7 @@
 
 The API and its Postgres database run together on one free ARM server from Oracle
 Cloud's Always Free tier. Caddy in front handles HTTPS. Database traffic stays inside
-the server, so there's no Neon transfer limit and no Render sleep.
+the server, so there's no transfer limit and no Render sleep.
 
 | File | What it does |
 | --- | --- |

@@ -11,7 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "any",
+    // No `orientation`: the installed app follows the phone's rotation setting. "any"
+    // told Android to rotate with the sensor even with auto-rotate off.
     background_color: "#0a0d0a",
     theme_color: "#0a0d0a",
     categories: ["sports", "games"],

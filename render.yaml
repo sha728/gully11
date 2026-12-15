@@ -20,5 +20,5 @@ services:
         generateValue: true          # a random secret, made once by Render
       - key: DATABASE_URL
         sync: false                  # paste Aiven's Service URI when asked
-      - key: CORS_ORIGIN_REGEX       # the Vercel site (and its preview deploys) and the Hostinger site may call the API
-        value: https://gully11[a-z0-9-]*\.vercel\.app|https://fluffy-lightyellow-duck-55\.hostingersite\.com|https?://(localhost|127\.0\.0\.1)(:\d+)?
+      - key: CORS_ORIGIN_REGEX       # whatifxi.com, the Vercel site (and its preview deploys) and the Hostinger site may call the API
+        value: https://(www\.)?whatifxi\.com|https://gully11[a-z0-9-]*\.vercel\.app|https://fluffy-lightyellow-duck-55\.hostingersite\.com|https?://(localhost|127\.0\.0\.1)(:\d+)?

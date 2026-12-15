@@ -6,10 +6,14 @@
 
 | Part | Where | Plan | Address |
 | --- | --- | --- | --- |
-| Web (Next.js) | Hostinger (Node.js), from `web/` | Business Web Hosting | `https://fluffy-lightyellow-duck-55.hostingersite.com` |
+| Web (Next.js) | Hostinger (Node.js), from `web/` | Business Web Hosting | `https://whatifxi.com` |
 | Web (Next.js) | Vercel, project root `web/` | Hobby (free) | `https://gully11-dev.vercel.app` |
 | API (FastAPI) | Render, from `render.yaml` | Free | `https://gully11-api-dev.onrender.com` |
 | Database | Aiven for PostgreSQL | Free (1 GB, no card; ours is ~325 MB) | private Service URI |
+
+**Domain:** `whatifxi.com` is registered at Namecheap, which keeps its DNS: an A record
+for `@` to Hostinger (`145.79.210.245`) and a CNAME `www` → `whatifxi.com`. Hostinger
+issues the certificate. Namecheap's email forwarding records (MX, SPF) are untouched.
 
 The database moved from Neon to Aiven on 2026-12-15: Neon's free plan allows 5 GB of
 transfer a month, and the site used it up. Aiven's free plan has no transfer cap, but

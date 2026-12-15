@@ -98,6 +98,36 @@ class PlayerProfile(BaseModel):
     matchups: list[mu.Matchup] = []
 
 
+Sort = Literal["matches", "runs", "bat_avg", "bat_sr", "wickets", "bowl_econ"]
+
+# Averages, strike rates and economy rates mean little over a handful of games, so
+# ranking by them only counts players past a minimum: (column, at least) per format.
+# Test careers are longer, ODI ones in between, T20 ones shortest.
+_LONG = {"bat_avg": ("bat_innings", 20), "bat_sr": ("balls_faced", 1000), "bowl_econ": ("balls_bowled", 2000)}
+_ODI = {"bat_avg": ("bat_innings", 20), "bat_sr": ("balls_faced", 500), "bowl_econ": ("balls_bowled", 600)}
+_T20 = {"bat_avg": ("bat_innings", 10), "bat_sr": ("balls_faced", 250), "bowl_econ": ("balls_bowled", 300)}
+QUALIFY: dict[str, dict[str, tuple[str, int]]] = {
+    "Test": _LONG, "ODI": _ODI, "W-ODI": _ODI,
+    "T20I": _T20, "T20": _T20, "IPL": _T20, "W-T20I": _T20, "W-T20": _T20, "WPL": _T20,
+}
+
+
+@router.get("/countries", response_model=list[str])
+def list_countries(
+    conn=Depends(get_conn), gender: Gender | None = None, format: Format | None = None,
+) -> list[str]:
+    """Every country with a player in the records (in ``format``, when given), A to Z,
+    for the players filter: picking one always finds someone."""
+    rows = conn.execute(
+        "SELECT DISTINCT p.country FROM players p "
+        "WHERE p.country IS NOT NULL AND (%(gender)s::text IS NULL OR p.gender = %(gender)s) "
+        "AND (%(format)s::text IS NULL OR EXISTS (SELECT 1 FROM player_format_stats s "
+        "WHERE s.player_id = p.id AND s.format = %(format)s)) ORDER BY p.country",
+        {"gender": gender, "format": format},
+    ).fetchall()
+    return [r["country"] for r in rows]
+
+
 @router.get("", response_model=SearchResult)
 def search_players(
     conn=Depends(get_conn),
@@ -107,13 +137,16 @@ def search_players(
     format: Format | None = None,
     gender: Gender | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    sort: Literal["matches", "runs", "wickets"] = "matches",
+    sort: Sort = "matches",
+    order: Literal["asc", "desc"] | None = None,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> SearchResult:
     """Fuzzy name search (pg_trgm word similarity) with optional filters.
 
-    Without ``q``, players are ordered by ``sort`` (matches by default; runs and
-    wickets apply when a format is given).
+    Without ``q``, players are ordered by ``sort`` (matches by default; the other
+    stats apply when a format is given). Economy ranks lowest first, the rest highest
+    first, unless ``order`` says otherwise; average, strike rate and economy only
+    count players who qualify (QUALIFY), whichever way they are ranked.
     """
     where: list[str] = []
     params: dict[str, Any] = {"limit": limit, "offset": offset, "q": q, "format": format}
@@ -142,11 +175,17 @@ def search_players(
         join = "JOIN player_format_stats s ON s.player_id = p.id AND s.format = %(format)s"
         stat_cols = ("s.matches AS format_matches, s.runs, s.bat_avg, s.bat_sr, "
                      "s.wickets, s.bowl_econ")
-        order_matches = f"s.{sort}"
+        if sort in ("bat_avg", "bat_sr", "bowl_econ"):
+            col, minimum = QUALIFY[format][sort]
+            where.append(f"s.{col} >= %(minimum)s AND s.{sort} IS NOT NULL")
+            params["minimum"] = minimum
+        direction = order or ("asc" if sort == "bowl_econ" else "desc")
+        order_matches = f"s.{sort} {direction.upper()} NULLS LAST"
     else:
         join = ""
         stat_cols = "NULL::int AS format_matches"
-        order_matches = "p.matches"  # runs/wickets need a format
+        # The other stats need a format; matches can still run either way.
+        order_matches = f"p.matches {'ASC' if order == 'asc' and sort == 'matches' else 'DESC'}"
 
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
     sql = f"""
@@ -155,7 +194,7 @@ def search_players(
                count(*) OVER () AS total
         FROM players p {join}
         {where_sql}
-        ORDER BY {score}{order_matches} DESC, p.name
+        ORDER BY {score}{order_matches}, p.name
         LIMIT %(limit)s OFFSET %(offset)s
     """
     rows = conn.execute(sql, params).fetchall()

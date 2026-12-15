@@ -119,7 +119,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.3fr_1fr]">
         <Section n={r.stats ? 3 : 2} title="Your XI" aside="batting order · C = captain">
-          <ol className="surface divide-y border-y">
+          <ol className="surface divide-y border-y [&>li]:px-3">
             {c.xi.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2.5">
                 <span className="w-6 font-display text-xl font-bold text-muted-foreground tnum">{p.order}</span>

@@ -132,7 +132,7 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr]">
         <section className="space-y-3">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
             <div className="label">Franchises</div>
             {(seated || canJoin) && <span className="font-mono text-[11px] text-muted-foreground">
               {squads ? "Tap a team to see its squad, Take to run it" : "Pick the team you want to run"}</span>}
@@ -142,7 +142,7 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
               const mine = f.id === s.you;
               const free = !f.owner;            // a bot or an empty friend's seat
               return (
-                <li key={f.id} className={cn("flex items-center gap-3 py-2.5", mine && "bg-signal/10",
+                <li key={f.id} className={cn("flex items-center gap-3 px-3 py-2.5", mine && "bg-signal/10",
                   squads && f.id === shown.id && "outline-1 -outline-offset-1 outline-foreground/40")}>
                   <TeamTag id={f.id} />
                   {squads ? (
@@ -160,7 +160,7 @@ function Lobby({ s, send, error, onJoin }: { s: RoomState; send: (m: object) => 
                     </span>
                   )}
                   <span className={cn("flex items-center gap-1.5 font-mono text-xs", mine ? "text-signal" : "text-muted-foreground")}>
-                    {f.owner ? <><UserIcon />{f.owner}{mine ? " (you)" : ""}</> : f.bot ? <><RobotIcon />bot</> : "open seat"}
+                    {f.owner ? <><UserIcon />{f.owner}{mine ? " (you)" : ""}</> : f.bot ? <><RobotIcon aria-label="bot" /><span className="hidden min-[400px]:inline">bot</span></> : "open seat"}
                   </span>
                   {free && (seated || canJoin) && (
                     <Button size="sm" variant="outline" className="h-7 font-mono text-[11px] uppercase"
@@ -396,7 +396,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           <section className="space-y-2">
             <div className="label">Bidding</div>
-            <ol className="surface divide-y border-y font-mono text-xs">
+            <ol className="surface divide-y border-y font-mono text-xs [&>li]:px-3">
               {lot.bids.length === 0 && <li className="py-2 text-muted-foreground">Nobody has bid yet.</li>}
               {[...lot.bids].reverse().map((b, i) => (
                 <li key={`${b.at}-${b.franchise}`} className={cn("flex justify-between py-1.5", i === 0 && "font-semibold")}>
@@ -407,7 +407,7 @@ function Live({ s, send, error, serverNow }: { s: RoomState; send: (m: object) =
           </section>
           <section className="space-y-2">
             <div className="label">The draw</div>
-            <ul className="surface divide-y border-y text-xs">
+            <ul className="surface divide-y border-y text-xs [&>li]:px-3">
               <li className="flex justify-between gap-2 py-1.5">
                 <span>Still to come in {lot.set_label}</span>
                 <span className="font-mono tnum">{s.draw.left_in_set}</span>
@@ -442,7 +442,7 @@ function Stat({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function TeamTag({ id, small }: { id: string; small?: boolean }) {
-  return <span className={cn("inline-block bg-foreground text-center font-mono font-bold text-background", small ? "w-9 px-0.5 text-[9px]" : "w-11 px-1 py-0.5 text-[10px]")}>{id}</span>;
+  return <span className={cn("inline-block bg-foreground text-center font-mono font-bold text-background", small ? "w-10 px-1 text-[9px]" : "w-12 px-1 py-0.5 text-[10px]")}>{id}</span>;
 }
 
 function Franchises({ s }: { s: RoomState }) {
@@ -450,7 +450,7 @@ function Franchises({ s }: { s: RoomState }) {
   return (
     <section className="space-y-2">
       <div className="label">Franchises</div>
-      <table className="surface w-full text-xs">
+      <table className="surface w-full [&_td:first-child]:pl-3 [&_th:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:last-child]:pr-3 text-xs">
         <thead>
           <tr className="font-mono text-[10px] text-muted-foreground uppercase">
             <th className="py-1 text-left font-normal">Team</th><th className="text-right font-normal">Purse</th>
@@ -491,7 +491,7 @@ function MySquad({ s, me }: { s: RoomState; me: FranchiseView }) {
         return (
           <div key={r}>
             <div className="font-mono text-[10px] text-muted-foreground uppercase">{ROLE_LABEL[r as Role]}s · {group.length}</div>
-            <ul className="surface divide-y border-y text-xs">
+            <ul className="surface divide-y border-y text-xs [&>li]:px-3">
               {group.map((x) => (
                 <li key={x.id} className="flex justify-between gap-2 py-1">
                   <span className="truncate">{x.p.name}{x.p.overseas ? <span className="ml-1 font-mono text-[9px] text-signal">OS</span> : null}</span>
@@ -591,7 +591,7 @@ function Reality({ rows, you }: { rows: NonNullable<Summary["reality"]>; you: st
         )}
       </div>
       <div className="overflow-x-auto border-y">
-        <table className="surface w-full text-xs">
+        <table className="surface w-full [&_td:first-child]:pl-3 [&_th:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:last-child]:pr-3 text-xs">
           <thead>
             <tr className="font-mono text-[10px] text-muted-foreground uppercase">
               <th className="py-1.5 text-left font-normal">Player</th>

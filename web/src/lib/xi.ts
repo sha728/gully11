@@ -25,6 +25,8 @@ export interface Candidate {
   bat_avg: number | null;
   bat_sr: number | null;
   wickets: number | null;
+  /** Runs conceded per wicket; null without a wicket. */
+  bowl_avg: number | null;
   bowl_econ: number | null;
   years: string;
   value: number;

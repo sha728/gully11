@@ -129,7 +129,8 @@ def candidates(conn, fmt: str, era: str, unit: str) -> list[dict]:
                 "id": r["id"], "person": r["cricsheet_id"] or r["id"], "name": r["name"], "kind": "legend",
                 "role": r["role"], "country": r["country"], "matches": r["matches"], "runs": r["runs"],
                 "bat_avg": r["bat_avg"], "bat_sr": r["bat_sr"], "wickets": r["wickets"],
-                "bowl_econ": r["bowl_econ"], "years": f"{r['format_start']}–{r['format_end']}",
+                "bowl_avg": r["bowl_avg"], "bowl_econ": r["bowl_econ"],
+                "years": f"{r['format_start']}–{r['format_end']}",
                 "opener": bool(r["opener"]),
                 "spinner": any(t in (r["bowling_type"] or "") for t in SPIN_TYPES),
             })
@@ -178,6 +179,7 @@ def candidates(conn, fmt: str, era: str, unit: str) -> list[dict]:
                     "bat_avg": round(a["runs"] / outs, 2) if outs else None,
                     "bat_sr": round(100 * a["runs"] / a["balls_faced"], 2) if a["balls_faced"] else None,
                     "wickets": a["wickets"],
+                    "bowl_avg": round(a["runs_conceded"] / a["wickets"], 2) if a["wickets"] else None,
                     "bowl_econ": round(6 * a["runs_conceded"] / a["balls_bowled"], 2) if a["balls_bowled"] else None,
                     "years": f"{a['y0']}–{a['y1']}" if a["y0"] != a["y1"] else str(a["y0"]),
                     "opener": a["opened"] >= OPENER_MIN_INNINGS and a["opened"] >= OPENER_MIN_SHARE * a["innings"],

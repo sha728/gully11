@@ -1,6 +1,6 @@
 # What If XI
 
-[![CI](https://github.com/sha728/gully11/actions/workflows/ci.yml/badge.svg)](https://github.com/sha728/gully11/actions/workflows/ci.yml)
+[![CI](https://github.com/sha728/whatifxi/actions/workflows/ci.yml/badge.svg)](https://github.com/sha728/whatifxi/actions/workflows/ci.yml)
 
 Cricket fan web app: player stats, an all-time XI builder with simulated series, and a real-time IPL-rules auction — all running off one player database and one match simulator. Full plan: [docs/PLAN.md](docs/PLAN.md).
 
@@ -92,7 +92,7 @@ The dev site runs on Vercel (web), Render (API) and Aiven (Postgres), all on fre
   data fails instead of skipping), the end-to-end browser tests (report uploaded on
   failure) and an informational simulator check against the latest IPL season.
   - cricsheet.org challenges CI servers, so the workflow reads the newest `data-YYYY-MM-DD`
-    [release](https://github.com/sha728/gully11/releases) of this repo: the same two
+    [release](https://github.com/sha728/whatifxi/releases) of this repo: the same two
     Cricsheet files, published from a normal machine.
   - To refresh it, run `gully-pipeline download --dataset all` then `gully-pipeline snapshot`.
 

@@ -8,7 +8,7 @@ export const SITE_SUMMARY =
   "(player pages, head-to-heads and ground records), plus games: draft an XI across eras, run an " +
   "IPL auction with friends and play out a simulated season.";
 
-export const REPO_URL = "https://github.com/sha728/gully11";
+export const REPO_URL = "https://github.com/sha728/whatifxi";
 export const ISSUES_URL = `${REPO_URL}/issues`;
 
 const u = (path: string) => `${SITE_URL}${path}`;

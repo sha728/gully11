@@ -35,11 +35,11 @@ everyone in it goes idle long enough for that to happen.
    ```
    It asks for the Service URI (input hidden). `-Fresh` copies everything, with the
    app's own tables empty.
-3. **Render** (sign in with GitHub): New → Blueprint → `sha728/gully11`. It reads
+3. **Render** (sign in with GitHub): New → Blueprint → `sha728/whatifxi`. It reads
    `render.yaml`, generates `XI_SECRET`, and asks for `DATABASE_URL`: paste the
    Service URI. When it's live, `https://<service>.onrender.com/api/v1/health` returns
    `{"status":"ok"}`.
-4. **Vercel** (signed in with GitHub): Add New → Project → `sha728/gully11`, Root
+4. **Vercel** (signed in with GitHub): Add New → Project → `sha728/whatifxi`, Root
    Directory `web`, project name `gully11-dev`, environment variable
    `NEXT_PUBLIC_API_URL` = `https://<service>.onrender.com/api/v1`. Deploy.
    Once a custom domain is attached, add `NEXT_PUBLIC_SITE_URL` = `https://<domain>`

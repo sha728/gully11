@@ -23,7 +23,7 @@ DATASETS = {
 }
 
 # Identify the client and where it comes from, as polite scrapers should.
-USER_AGENT = "gully11-pipeline/0.1 (+https://github.com/sha728/gully11)"
+USER_AGENT = "gully11-pipeline/0.1 (+https://github.com/sha728/whatifxi)"
 
 ZIP_MAGIC = b"PK\x03\x04"
 REGISTER_HEADER = b"identifier,"

@@ -114,15 +114,19 @@ function EveryXi({ teams, you }: { teams: SetupTeam[]; you: string | null }) {
       <div className="label pt-4">Every XI</div>
       <ul className="surface divide-y border-y text-xs">
         {teams.map((t) => (
-          <li key={t.id} className="py-2">
+          <li key={t.id} className="px-3 py-3">
             <div className="flex justify-between gap-2">
               <span className="font-semibold">{t.name}</span>
               <span className="font-mono text-[10px] text-muted-foreground uppercase">{t.id === you ? "you" : t.bot ? "bot" : t.owner}{t.picked ? " · picked" : " · auto"}</span>
             </div>
-            <div className="mt-0.5 text-muted-foreground">
+            <p className="mt-1.5 leading-relaxed text-muted-foreground">
               {t.xi.map((id) => `${t.players.find((p) => p.id === id)?.name ?? ""}${id === t.captain ? " (c)" : ""}`).join(", ")}
-              {t.subs.length > 0 && <> · <span className="text-foreground">subs {t.subs.map((s) => t.players.find((p) => p.id === s)?.name).join(", ")}</span></>}
-            </div>
+            </p>
+            {t.subs.length > 0 && (
+              <p className="mt-1.5 leading-relaxed">
+                <span className="label mr-1.5">Subs</span>{t.subs.map((s) => t.players.find((p) => p.id === s)?.name).join(", ")}
+              </p>
+            )}
           </li>
         ))}
       </ul>
@@ -228,7 +232,7 @@ function XiEditor({ code, team, token, onSaved, justSaved = false }: {
           const p = byId[id];
           const isHeld = held !== null && "xi" in held && held.xi === i;
           return (
-            <li key={id} className={cn("flex items-center gap-2 py-1.5", isHeld && "bg-signal-soft", held && !isHeld && "hover:bg-muted")}>
+            <li key={id} className={cn("flex items-center gap-2 py-2 pr-2 pl-3", isHeld && "bg-signal-soft", held && !isHeld && "hover:bg-muted")}>
               <button type="button" onClick={() => tapXi(i)} aria-pressed={isHeld}
                 aria-label={held && !isHeld ? `Put ${heldName} at number ${i + 1}` : `Move ${p.name}`}
                 className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -249,7 +253,7 @@ function XiEditor({ code, team, token, onSaved, justSaved = false }: {
           {bench.map((p) => {
             const isHeld = held !== null && "bench" in held && held.bench === p.id;
             return (
-            <li key={p.id} className={cn("flex items-center gap-2 py-1.5", isHeld && "bg-signal-soft", held && "xi" in held && "hover:bg-muted")}>
+            <li key={p.id} className={cn("flex items-center gap-2 py-2 pr-2 pl-3", isHeld && "bg-signal-soft", held && "xi" in held && "hover:bg-muted")}>
               <button type="button" onClick={() => tapBench(p.id)} aria-pressed={isHeld}
                 aria-label={held && "xi" in held ? `Bring ${p.name} in for ${heldName}` : `Move ${p.name} into the XI`}
                 className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -473,7 +477,8 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
 
       {next && (
         <div className="flex flex-wrap items-center gap-3 border-l-2 border-signal pl-4">
-          <div className="min-w-0 flex-1">
+          {/* On phones the fixture takes its own line and the buttons wrap beneath it. */}
+          <div className="min-w-0 flex-1 basis-full sm:basis-auto">
             <div className="label">Next · match {next.match}{next.stage !== "League" ? ` · ${next.stage}` : ""}</div>
             <div className="font-display text-2xl font-bold uppercase">{next.home} <span className="text-muted-foreground">v</span> {next.away}</div>
           </div>
@@ -534,18 +539,18 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
         <section className="space-y-2">
           <div className="label">Points table</div>
           {/* Fixed column widths: the numbers line up under their headings. */}
-          <table className="surface w-full table-fixed text-sm">
+          <table className="surface w-full [&_td:first-child]:pl-3 [&_th:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:last-child]:pr-3 table-fixed text-sm">
             <colgroup>
-              <col className="w-7" /><col />
-              <col className="w-9" /><col className="w-9" /><col className="w-9" /><col className="w-9" />
-              <col className="w-11" /><col className="w-[4.5rem]" />
+              <col className="w-8 sm:w-10" /><col />
+              <col className="w-7 sm:w-9" /><col className="w-7 sm:w-9" /><col className="w-7 sm:w-9" /><col className="w-7 sm:w-9" />
+              <col className="w-9 sm:w-11" /><col className="w-16 sm:w-[4.5rem]" />
             </colgroup>
             <thead>
               <tr className="font-mono text-[10px] text-muted-foreground uppercase">
                 <th className="py-1.5 text-left font-normal">#</th>
                 <th className="text-left font-normal">Team</th>
                 {[["P", "Played"], ["W", "Won"], ["L", "Lost"], ["T", "Tied"], ["Pts", "Points"], ["NRR", "Net run rate"]].map(([h, title]) => (
-                  <th key={h} title={title} className="text-right font-normal">{h}</th>
+                  <th key={h} title={title} className={cn("font-normal", h === "Pts" ? "text-center" : "text-right")}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -553,12 +558,12 @@ function SeasonBoard({ code, view, token, setView }: { code: string; view: Seaso
               {season.table.map((r, i) => (
                 <tr key={r.team} className={cn(idOf[r.team] === you && "bg-signal/10", i === 3 && "border-b-2 border-b-signal/60")}>
                   <td className="py-1.5 text-muted-foreground">{i + 1}</td>
-                  <td className="truncate font-sans"><span className="sm:hidden">{idOf[r.team] ?? r.team}</span><span className="hidden sm:inline">{r.team}</span>{idOf[r.team] === you && <span className="ml-1 font-mono text-[10px] text-signal">YOU</span>}</td>
+                  <td className="truncate font-sans"><span className="sm:hidden">{idOf[r.team] ?? r.team}</span><span className="hidden sm:inline">{r.team}</span>{idOf[r.team] === you && <span className="ml-1 hidden font-mono text-[10px] text-signal sm:inline">YOU</span>}</td>
                   <td className="text-right">{r.played}</td>
                   <td className="text-right">{r.won}</td>
                   <td className="text-right">{r.lost}</td>
                   <td className="text-right">{r.tied}</td>
-                  <td className="text-right font-semibold">{r.points}</td>
+                  <td className="text-center font-semibold">{r.points}</td>
                   <td className="text-right">{r.nrr >= 0 ? "+" : ""}{r.nrr.toFixed(3)}</td>
                 </tr>
               ))}
@@ -587,7 +592,7 @@ function LatestResults({ code, matches, rows, idOf, youName }: {
   return (
     <section className="space-y-2">
       <div className="label">Latest results</div>
-      <table className="surface w-full table-fixed text-sm">
+      <table className="surface w-full [&_td:first-child]:pl-3 [&_th:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:last-child]:pr-3 table-fixed text-sm">
         <thead>
           <tr className="font-mono text-[10px] text-muted-foreground uppercase">
             <th className="w-12 py-1.5 text-left font-normal">#</th>
@@ -668,7 +673,7 @@ function Caps({ season, idOf, youName }: { season: Season; idOf: Record<string, 
   const list = (title: string, color: string, rows: CapRow[], heads: [string, string], stats: (r: CapRow) => [string, string]) => (
     <section className="space-y-2">
       <div className="label"><CrownIcon weight="fill" className="mr-1 inline" style={{ color }} />{title}{over ? "" : " · so far"}</div>
-      <table className="surface w-full text-sm">
+      <table className="surface w-full [&_td:first-child]:pl-3 [&_th:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:last-child]:pr-3 text-sm">
         <thead>
           <tr className="font-mono text-[10px] text-muted-foreground uppercase">
             <th className="w-6 py-1 text-left font-normal">#</th>

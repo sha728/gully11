@@ -44,7 +44,6 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { format, status } = d;
-  const t20 = format === "T20I" || format === "IPL";
 
   async function act(fn: () => Promise<DraftView>) {
     if (busy) return;
@@ -307,13 +306,15 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                 <table className="surface w-full text-sm">
                   <thead>
                     <tr className="border-b text-left">
-                      <th className="label h-9 px-1 sm:px-2 font-normal">Player</th>
+                      <th className="label h-9 pr-1 pl-3 font-normal sm:px-3">Player</th>
                       <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">M</th>
                       <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Runs</th>
-                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">{t20 ? "SR" : "Avg"}</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell" title="Batting average: runs per dismissal">Bat avg</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell" title="Batting strike rate: runs per 100 balls">SR</th>
                       <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Wkts</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell" title="Bowling average: runs conceded per wicket">Bowl avg</th>
                       <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Econ</th>
-                      <th className="h-9 w-16 sm:w-20" />
+                      <th className="h-9 w-16 sm:w-24" />
                     </tr>
                   </thead>
                   <tbody className="font-mono tnum">
@@ -323,7 +324,7 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                       return (
                         <tr key={c.id} className={cn("border-b last:border-0", mine && "bg-signal-soft", c.why && !mine && "opacity-45",
                           c.greats && "bg-muted/60")}>
-                          <td className="px-1 sm:px-2 py-2 font-sans">
+                          <td className="py-2.5 pr-1 pl-3 font-sans sm:px-3">
                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                               <span className="mr-0.5 font-semibold">{c.name}</span>
                               {c.greats && <Badge variant="outline" className="border-foreground/40 font-mono text-[9px] uppercase">In the Greats XI</Badge>}
@@ -336,21 +337,20 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                               {format === "IPL" && isOverseas(c) && <Badge variant="outline" className="font-mono text-[9px]">OS</Badge>}
                             </div>
                             <div className="font-mono text-[10px] text-muted-foreground">
-                              {ROLE_LABEL[c.role]} · {c.years}{format === "IPL" && c.country ? ` · ${c.country}` : ""} · bats {range(c.slots)}
+                              {ROLE_LABEL[c.role]} · {c.years}{format === "IPL" && c.country ? ` · ${c.country}` : ""} <span className="whitespace-nowrap">· bats {range(c.slots)}</span>
                             </div>
-                            {/* Phones have no room for the stat columns: the figures sit under the name. */}
-                            <div className="mt-1 flex gap-x-3 font-mono text-xs tnum sm:hidden">
-                              <span>{fmt(c.runs)} <span className="text-muted-foreground">runs</span></span>
-                              <span>{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)} <span className="text-muted-foreground">{t20 ? "SR" : "avg"}</span></span>
-                              <span>{fmt(c.wickets)} <span className="text-muted-foreground">wkts</span></span>
-                            </div>
+                            {/* Phones have no room for the stat columns: the figures sit under the name,
+                                batting for batters, bowling for bowlers, both for all-rounders. */}
+                            <div className="sm:hidden"><Figures c={c} /></div>
                           </td>
                           <td className="hidden px-1 sm:px-2 text-right text-muted-foreground sm:table-cell">{fmt(c.matches)}</td>
                           <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.runs)}</td>
-                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bat_avg, 1)}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bat_sr, 1)}</td>
                           <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.wickets)}</td>
-                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bowl_econ, 2)}</td>
-                          <td className="px-1 sm:px-2 py-1.5 text-right">
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{c.wickets ? fmt(c.bowl_avg, 1) : "–"}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{c.wickets ? fmt(c.bowl_econ, 2) : "–"}</td>
+                          <td className="py-1.5 pr-3 pl-1 text-right sm:px-3">
                             <Button size="sm" variant={mine ? "default" : "outline"} disabled={mine ? !shown.open || busy : !!c.why || busy}
                               data-sound="pick"
                               title={mine ? (shown.open ? `Bats at ${mine.slot}. Tap to put back.` : `Bats at ${mine.slot}`) : c.why ?? `Bats at ${lands}`}
@@ -403,6 +403,28 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
         </Button>
       </div>
     </div>
+  );
+}
+
+/** A draft candidate's figures for a phone, each a value over its label, in four
+ *  slots that line up down the list: matches first, then batting (runs, average,
+ *  strike rate) or bowling (wickets, average, economy). All-rounders get both rows. */
+function Figures({ c }: { c: DraftCandidate }) {
+  type Cell = [string, string] | null;
+  const bat: Cell[] = [[fmt(c.runs), "Runs"], [fmt(c.bat_avg, 1), "Bat avg"], [fmt(c.bat_sr, 1), "SR"]];
+  const bowl: Cell[] = [[fmt(c.wickets), "Wkts"], [fmt(c.bowl_avg, 1), "Bowl avg"], [fmt(c.bowl_econ, 2), "Econ"]];
+  const mat: Cell = [fmt(c.matches), "Mat"];
+  const rows: Cell[][] = c.role === "BOWL" ? [[mat, ...bowl]] : c.role === "AR" ? [[mat, ...bat], [null, ...bowl]] : [[mat, ...bat]];
+  return (
+    <dl className="mt-2 grid grid-cols-4 gap-x-2 gap-y-1.5">
+      {rows.flat().map((cell, i) => cell ? (
+        // Label first for screen readers (dt before dd); shown below the value.
+        <div key={i} className="flex min-w-0 flex-col-reverse">
+          <dt className="font-mono text-[9px] tracking-wider whitespace-nowrap text-muted-foreground uppercase">{cell[1]}</dt>
+          <dd className="font-mono text-sm leading-tight font-semibold tnum">{cell[0]}</dd>
+        </div>
+      ) : <div key={i} aria-hidden />)}
+    </dl>
   );
 }
 

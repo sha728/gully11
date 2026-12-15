@@ -28,7 +28,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
 
       <dl className="grid grid-cols-2 gap-px border-y bg-border sm:grid-cols-4">
         {RULES.map(([v, l]) => (
-          <div key={l} className="bg-background py-4 pr-4 sm:px-5 sm:first:pl-0">
+          <div key={l} className="bg-background px-4 py-4 sm:px-5">
             <dt className="sr-only">{l}</dt>
             <dd className="font-display text-4xl leading-none font-black tnum">{v}</dd>
             <dd className="mt-1.5 font-mono text-[11px] tracking-wide text-muted-foreground uppercase">{l}</dd>

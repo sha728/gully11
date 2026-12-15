@@ -29,7 +29,7 @@ export default function XIPage() {
 
       <ol className="grid grid-cols-1 gap-px border-y bg-border sm:grid-cols-3">
         {STEPS.map(([t, d], i) => (
-          <li key={t} className="bg-background py-5 pr-4 sm:px-5 sm:first:pl-0">
+          <li key={t} className="bg-background px-4 py-5 sm:px-5">
             <div className="font-display text-5xl leading-none font-black text-signal tnum">{i + 1}</div>
             <div className="mt-2 font-mono text-xs font-semibold tracking-[0.12em] uppercase">{t}</div>
             <p className="mt-1.5 text-sm text-muted-foreground">{d}</p>

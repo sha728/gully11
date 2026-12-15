@@ -72,6 +72,43 @@ def test_search_sort_by_runs_and_wickets(client):
     assert client.get("/api/v1/players", params={"sort": "sixes"}).status_code == 422
 
 
+def test_search_sort_by_rates_needs_a_qualification(client):
+    """Average, strike rate and economy rank only qualified players; economy lowest first."""
+    get = lambda sort: client.get(  # noqa: E731
+        "/api/v1/players", params={"format": "IPL", "sort": sort, "limit": 25}).json()
+    avg = get("bat_avg")
+    vals = [p["bat_avg"] for p in avg["items"]]
+    assert vals == sorted(vals, reverse=True) and None not in vals
+    assert avg["total"] < get("matches")["total"]  # one-innings wonders left out
+    sr = [p["bat_sr"] for p in get("bat_sr")["items"]]
+    assert sr == sorted(sr, reverse=True)
+    econ = [p["bowl_econ"] for p in get("bowl_econ")["items"]]
+    assert econ == sorted(econ) and econ[0] > 5  # no part-timer with two overs on top
+
+
+def test_search_order_reverses_the_ranking(client):
+    get = lambda **kw: client.get(  # noqa: E731
+        "/api/v1/players", params={"format": "IPL", "limit": 10, **kw}).json()["items"]
+    fewest = [p["runs"] for p in get(sort="runs", order="asc")]
+    assert fewest == sorted(fewest)
+    worst_econ = [p["bowl_econ"] for p in get(sort="bowl_econ", order="desc")]
+    assert worst_econ == sorted(worst_econ, reverse=True) and None not in worst_econ
+    fewest_matches = [p["format_matches"] for p in get(sort="matches", order="asc")]
+    assert fewest_matches == sorted(fewest_matches)
+    assert client.get("/api/v1/players", params={"order": "up"}).status_code == 422
+
+
+def test_countries(client):
+    men = client.get("/api/v1/players/countries", params={"gender": "male"}).json()
+    assert "India" in men and men == sorted(men) and None not in men
+    women = client.get("/api/v1/players/countries", params={"gender": "female"}).json()
+    assert "India" in women and len(women) < len(men)
+    ipl = client.get("/api/v1/players/countries", params={"gender": "male", "format": "IPL"}).json()
+    assert "India" in ipl and len(ipl) < len(men) and set(ipl) <= set(men)
+    for c in ipl:  # every country offered finds at least one IPL player
+        assert client.get("/api/v1/players", params={"format": "IPL", "country": c, "limit": 1}).json()["total"] > 0
+
+
 def test_search_validation(client):
     assert client.get("/api/v1/players", params={"format": "Hundred"}).status_code == 422
     assert client.get("/api/v1/players", params={"q": "k"}).status_code == 422

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import {
   api, displayName, fmt, type Format, type Gender, type SearchResult, type VenueSummary,
 } from "@/lib/api";
+import { ISSUES_URL, REPO_URL, SITE_SUMMARY } from "@/lib/agent-docs";
 import { jsonLd, pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -96,17 +97,53 @@ export default async function Home() {
 
   return (
     <div className="space-y-16">
-      {/* The site and its search, so a search engine can offer a search box under the result. */}
+      {/* Who runs the site, the site and its search (so a search engine can offer a search box
+          under the result), the games, and the data behind it all: for search engines and agents. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: SITE_NAME,
-        url: `${SITE_URL}/`,
-        potentialAction: {
-          "@type": "SearchAction",
-          target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/players?q={search_term_string}` },
-          "query-input": "required name=search_term_string",
-        },
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": `${SITE_URL}/#org`,
+            name: SITE_NAME,
+            url: `${SITE_URL}/`,
+            logo: `${SITE_URL}/icons/icon-512.png`,
+            description: SITE_SUMMARY,
+            sameAs: [REPO_URL],
+            contactPoint: { "@type": "ContactPoint", contactType: "customer support", url: ISSUES_URL, availableLanguage: "en" },
+          },
+          {
+            "@type": "WebSite",
+            "@id": `${SITE_URL}/#site`,
+            name: SITE_NAME,
+            url: `${SITE_URL}/`,
+            publisher: { "@id": `${SITE_URL}/#org` },
+            potentialAction: {
+              "@type": "SearchAction",
+              target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/players?q={search_term_string}` },
+              "query-input": "required name=search_term_string",
+            },
+          },
+          ...HOW.map((g) => ({
+            "@type": "WebApplication",
+            name: `${SITE_NAME} ${g.kicker}`,
+            url: `${SITE_URL}${g.href}`,
+            applicationCategory: "GameApplication",
+            operatingSystem: "Any (web browser)",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+            publisher: { "@id": `${SITE_URL}/#org` },
+          })),
+          {
+            "@type": "Dataset",
+            name: "Ball-by-ball cricket statistics",
+            description: "Career, season and matchup statistics counted from every recorded delivery of men's Tests (from Dec 2001), ODIs, T20Is and the IPL, and women's ODIs, T20Is and the WPL.",
+            url: `${SITE_URL}/methodology`,
+            creator: { "@id": `${SITE_URL}/#org` },
+            isBasedOn: "https://cricsheet.org/",
+            license: "https://opendatacommons.org/licenses/by/1-0/",
+            isAccessibleForFree: true,
+          },
+        ],
       })} />
       {/* Hero */}
       <section className="-mt-8 grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[1.25fr_1fr] lg:items-start">

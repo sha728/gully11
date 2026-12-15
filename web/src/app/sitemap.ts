@@ -8,9 +8,14 @@ export const revalidate = 86400;
 type Listing = { players: { id: string; last_year: number | null }[]; venues: string[] };
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const url = (path: string) => `${SITE_URL}${path}`;
+  // Next writes <loc> as given, without escaping: a bare "&" in a query string makes
+  // the whole file invalid XML, so it goes in as "&amp;".
+  const url = (path: string) => `${SITE_URL}${path}`.replace(/&/g, "&amp;");
+  // The fixed pages change with the data, which refreshes about weekly: stamp them with
+  // the day this sitemap was built (it is rebuilt daily, see revalidate).
+  const lastModified = new Date();
   const pages: MetadataRoute.Sitemap = [
-    { url: url("/"), changeFrequency: "daily", priority: 1 },
+    { url: url("/"), lastModified, changeFrequency: "daily", priority: 1 },
     { url: url("/players"), changeFrequency: "weekly", priority: 0.9 },
     { url: url("/venues"), changeFrequency: "weekly", priority: 0.7 },
     { url: url("/compare"), changeFrequency: "monthly", priority: 0.6 },
@@ -18,6 +23,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url("/xi"), changeFrequency: "monthly", priority: 0.8 },
     { url: url("/xi/leaderboard"), changeFrequency: "daily", priority: 0.5 },
     { url: url("/auction"), changeFrequency: "monthly", priority: 0.8 },
+    { url: url("/about"), changeFrequency: "yearly", priority: 0.3 },
+    { url: url("/contact"), changeFrequency: "yearly", priority: 0.3 },
+    { url: url("/terms"), changeFrequency: "yearly", priority: 0.2 },
     ...["IPL", "Test", "ODI", "T20I", "WPL"].flatMap((f) => [
       { url: url(`/players?format=${f}&sort=runs${f === "WPL" ? "&g=w" : ""}`), changeFrequency: "weekly" as const, priority: 0.6 },
       { url: url(`/players?format=${f}&sort=wickets${f === "WPL" ? "&g=w" : ""}`), changeFrequency: "weekly" as const, priority: 0.6 },

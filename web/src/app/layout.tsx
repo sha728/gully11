@@ -9,6 +9,7 @@ import { SoundEffects } from "@/components/sound-effects";
 import { StadiumBackdrop } from "@/components/stadium";
 import { themeScript } from "@/components/theme-toggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { WebMcpTools } from "@/components/webmcp-tools";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -28,10 +29,11 @@ const mono = localFont({
   weight: "100 800", variable: "--font-jetbrains",
 });
 
-// Footer columns: the stats side and the games side of the site.
+// Footer columns: the stats side and the games side of the site, and the site itself.
 const FOOTER = [
   { title: "Stats", links: [["/players", "Players"], ["/compare", "Head to head"], ["/venues", "Grounds"], ["/methodology", "How the numbers work"]] },
   { title: "Games", links: [["/xi", "XI Builder"], ["/xi/leaderboard", "Today's XI"], ["/auction", "Auction"], ["/auction?mode=squads", "Season"]] },
+  { title: "Site", links: [["/about", "About"], ["/contact", "Contact"], ["/terms", "Terms and privacy"]] },
 ] as const;
 
 // Hosted on free plans, the API sleeps when idle and takes about a minute to wake:
@@ -75,12 +77,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-dvh">
         <StadiumBackdrop />
         <SoundEffects />
+        <WebMcpTools />
         <TooltipProvider delayDuration={150}>
           <SearchPaletteProvider>
             <SiteHeader />
             <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6">{children}</main>
             <footer className="border-t bg-background">
-              <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_2.4fr]">
+              <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_1fr_2.4fr]">
                 <div className="col-span-2 space-y-3 md:col-span-1">
                   <Wordmark />
                   <p className="text-sm text-muted-foreground">Cricket stats, ball by ball, and games.</p>

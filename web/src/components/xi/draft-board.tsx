@@ -309,9 +309,9 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                     <tr className="border-b text-left">
                       <th className="label h-9 px-1 sm:px-2 font-normal">Player</th>
                       <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">M</th>
-                      <th className="label h-9 px-1 sm:px-2 text-right font-normal">Runs</th>
-                      <th className="label h-9 px-1 sm:px-2 text-right font-normal">{t20 ? "SR" : "Avg"}</th>
-                      <th className="label h-9 px-1 sm:px-2 text-right font-normal">Wkts</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Runs</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">{t20 ? "SR" : "Avg"}</th>
+                      <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Wkts</th>
                       <th className="label hidden h-9 px-1 sm:px-2 text-right font-normal sm:table-cell">Econ</th>
                       <th className="h-9 w-16 sm:w-20" />
                     </tr>
@@ -338,11 +338,17 @@ export function DraftBoard({ initial, rival }: { initial: DraftView; rival: Chal
                             <div className="font-mono text-[10px] text-muted-foreground">
                               {ROLE_LABEL[c.role]} · {c.years}{format === "IPL" && c.country ? ` · ${c.country}` : ""} · bats {range(c.slots)}
                             </div>
+                            {/* Phones have no room for the stat columns: the figures sit under the name. */}
+                            <div className="mt-1 flex gap-x-3 font-mono text-xs tnum sm:hidden">
+                              <span>{fmt(c.runs)} <span className="text-muted-foreground">runs</span></span>
+                              <span>{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)} <span className="text-muted-foreground">{t20 ? "SR" : "avg"}</span></span>
+                              <span>{fmt(c.wickets)} <span className="text-muted-foreground">wkts</span></span>
+                            </div>
                           </td>
                           <td className="hidden px-1 sm:px-2 text-right text-muted-foreground sm:table-cell">{fmt(c.matches)}</td>
-                          <td className="px-1 sm:px-2 text-right">{fmt(c.runs)}</td>
-                          <td className="px-1 sm:px-2 text-right">{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)}</td>
-                          <td className="px-1 sm:px-2 text-right">{fmt(c.wickets)}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.runs)}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{t20 ? fmt(c.bat_sr, 1) : fmt(c.bat_avg, 1)}</td>
+                          <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.wickets)}</td>
                           <td className="hidden px-1 sm:px-2 text-right sm:table-cell">{fmt(c.bowl_econ, 2)}</td>
                           <td className="px-1 sm:px-2 py-1.5 text-right">
                             <Button size="sm" variant={mine ? "default" : "outline"} disabled={mine ? !shown.open || busy : !!c.why || busy}

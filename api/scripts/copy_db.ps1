@@ -1,5 +1,5 @@
 # Copy your local What If XI player data (players, stats, venues, legends) to a hosted
-# Postgres, e.g. Neon:
+# Postgres, e.g. Aiven:
 #   .\api\scripts\copy_db.ps1                  # asks for the connection string (hidden)
 #   .\api\scripts\copy_db.ps1 -Target "postgresql://user:pass@host/db?sslmode=require"
 #   .\api\scripts\copy_db.ps1 -Ssh ubuntu@<server-ip>   # our own server (deploy/), over SSH
@@ -15,7 +15,7 @@ param([string]$Target, [string]$Ssh, [string]$Key, [switch]$Fresh)
 # No -Target: ask for it (input hidden, never echoed), so nothing secret is typed on
 # the command line or kept in the shell history.
 if (-not $Target -and -not $Ssh) {
-    $secure = Read-Host "Paste the Neon connection string (Ctrl+V), then press Enter" -AsSecureString
+    $secure = Read-Host "Paste the database connection string (Ctrl+V), then press Enter" -AsSecureString
     $Target = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
 }
 # Accept what consoles copy around the address too (psql '...', quotes, spaces).

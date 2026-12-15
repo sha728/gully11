@@ -20,8 +20,8 @@ def _configure(conn) -> None:
 
 
 def open_pool() -> None:
-    """The hosted database (Neon's free plan) suspends after a few idle minutes and
-    drops its connections. So: test each connection before lending it out (a dead
+    """A hosted database (Aiven, Neon before it) can drop idle connections, or
+    restart under us. So: test each connection before lending it out (a dead
     one is replaced, not handed to a request), retire idle ones before the server
     would drop them, and keep the TCP link alive in between."""
     global _pool

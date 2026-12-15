@@ -15,10 +15,10 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--dataset", choices=DATASETS, default="all")
     d.add_argument("--source", choices=["cricsheet", "snapshot"], default="cricsheet",
                    help="snapshot: newest data-* GitHub Release of --repo (for CI)")
-    d.add_argument("--repo", default="sha728/gully11", help="owner/name for --source snapshot")
+    d.add_argument("--repo", default="sha728/whatifxi", help="owner/name for --source snapshot")
 
     sn = sub.add_parser("snapshot", help="Publish downloaded Cricsheet files as a GitHub Release (for CI)")
-    sn.add_argument("--repo", default="sha728/gully11")
+    sn.add_argument("--repo", default="sha728/whatifxi")
 
     s = sub.add_parser("parse", help="Parse a downloaded archive into Parquet")
     s.add_argument("--dataset", choices=DATASETS, default="all")

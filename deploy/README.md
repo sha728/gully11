@@ -42,7 +42,7 @@ ssh -i $HOME\.ssh\whatifxi ubuntu@<public-ip>
 ```
 then on the server:
 ```bash
-git clone https://github.com/sha728/gully11.git ~/whatifxi
+git clone https://github.com/sha728/whatifxi.git ~/whatifxi
 bash ~/whatifxi/deploy/setup.sh
 ```
 When it finishes, `https://<ip-with-dashes>.sslip.io/api/v1/health` returns

@@ -2,7 +2,7 @@
 # One-time setup of a fresh Ubuntu 24.04 server (Oracle Cloud's free ARM VM) for the
 # What If XI API. Run it on the server as the default `ubuntu` user:
 #
-#   git clone https://github.com/sha728/gully11.git ~/whatifxi
+#   git clone https://github.com/sha728/whatifxi.git ~/whatifxi
 #   bash ~/whatifxi/deploy/setup.sh
 #
 # Safe to run again: it skips what's already done and never replaces deploy/.env.

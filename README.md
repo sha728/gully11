@@ -1,8 +1,44 @@
 # What If XI
 
 [![CI](https://github.com/sha728/whatifxi/actions/workflows/ci.yml/badge.svg)](https://github.com/sha728/whatifxi/actions/workflows/ci.yml)
+[![Live site](https://img.shields.io/badge/live-whatifxi.com-d62828)](https://whatifxi.com)
 
-Cricket fan web app: player stats, an all-time XI builder with simulated series, and a real-time IPL-rules auction — all running off one player database and one match simulator. Full plan: [docs/PLAN.md](docs/PLAN.md).
+A cricket stats site and game, live at **[whatifxi.com](https://whatifxi.com)**. Look up any
+player or ground, then draft an all-time XI, run an IPL auction with friends, or take a real
+squad through a season. Every match is simulated ball by ball from the players' real records.
+
+[![What If XI home page](docs/images/home.jpg)](https://whatifxi.com)
+
+| | |
+| --- | --- |
+| [![A player page](docs/images/player.jpg)](https://whatifxi.com/players/ba607b88) | [![A simulated IPL match, ball by ball](docs/images/match.jpg)](https://whatifxi.com) |
+| Player pages: every format, matchups, splits and form | A simulated match, replayed ball by ball |
+
+## Highlights
+
+- **Data pipeline.** 10M+ deliveries from [Cricsheet](https://cricsheet.org) become one row
+  per ball in Parquet, are aggregated in DuckDB and loaded into PostgreSQL. A spot-check
+  recounts players from the raw files, and a weekly GitHub Actions job rebuilds and retests
+  the whole thing.
+- **Match simulator.** Each ball is decided from the batter's and bowler's ratings (log5),
+  adjusted for phase, chase and conditions. On 72 IPL 2026 matches it never saw, simulated
+  first-innings totals come within 1.7% of the real ones, and boundaries and wickets within 2%.
+  It picks winners only about half the time, which matches how close IPL seasons really are;
+  [docs/simulator.md](docs/simulator.md) explains the validation and its limits.
+- **Real-time games.** Multiplayer IPL auction rooms over WebSockets with real purse and
+  squad rules and bots for empty seats, then a full season with impact players and playoffs.
+- **Tested.** 163 API tests (pytest) and Playwright browser tests on desktop and phone sizes.
+  Fast checks run on every pull request; the full suites run weekly against freshly rebuilt data.
+
+<img src="docs/images/phone-draft.jpg" alt="The XI draft on a phone" width="240" align="right" />
+
+**Stack:** Python, FastAPI, PostgreSQL, DuckDB, Next.js, React, TypeScript, Tailwind CSS,
+WebSockets, Playwright, GitHub Actions. Hosted on Render (API), Aiven (PostgreSQL) and
+Hostinger (web).
+
+Full design plan: [docs/PLAN.md](docs/PLAN.md).
+
+<br clear="right" />
 
 ## Layout
 

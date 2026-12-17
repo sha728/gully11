@@ -2,8 +2,10 @@ import type { MetadataRoute } from "next";
 import { api } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 
-// Rebuilt once a day; the data refresh adds players and grounds slowly.
-export const revalidate = 86400;
+// Built when it's asked for, not at build time: the player and ground list comes from the
+// API, which can take a minute to wake on its free plan, and waiting for it made builds
+// time out (Dec 14). The API answer itself is cached for an hour (lib/api.ts).
+export const dynamic = "force-dynamic";
 
 type Listing = { players: { id: string; last_year: number | null }[]; venues: string[] };
 
@@ -12,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // the whole file invalid XML, so it goes in as "&amp;".
   const url = (path: string) => `${SITE_URL}${path}`.replace(/&/g, "&amp;");
   // The fixed pages change with the data, which refreshes about weekly: stamp them with
-  // the day this sitemap was built (it is rebuilt daily, see revalidate).
+  // the day this sitemap was served.
   const lastModified = new Date();
   const pages: MetadataRoute.Sitemap = [
     { url: url("/"), lastModified, changeFrequency: "daily", priority: 1 },
@@ -33,7 +35,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   // Players with ten or more matches (thinner pages stay reachable, just not put
   // forward) and every ground. If the API is asleep, the fixed pages still go out.
-  const list = await api<Listing>("/sitemap").catch(() => null);
+  // A crawler gives up on a slow sitemap, so a sleeping API gets 40 s, then the fixed pages go out alone.
+  const list = await Promise.race([
+    api<Listing>("/sitemap").catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 40_000)),
+  ]);
   if (!list) return pages;
   const year = new Date().getFullYear();
   return [

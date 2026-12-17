@@ -7,8 +7,8 @@ import { pageMeta } from "@/lib/site";
 import { XI_COPY, XI_FORMATS } from "@/lib/xi";
 
 export const metadata: Metadata = pageMeta({
-  title: "XI Builder: draft a cricket XI across eras",
-  description: "Spin for an era and a nation, draft an XI from real players in Tests, ODIs, T20Is or the IPL, then play a five-match series against the Greats. A new daily challenge every day.",
+  title: "XI Builder: draft your all-time cricket XI across eras",
+  description: "Build your all-time cricket XI: spin for an era and a nation, draft real players from Tests, ODIs, T20Is or the IPL, then play a five-match series against the Greats. A new daily challenge every day.",
   path: "/xi",
 });
 

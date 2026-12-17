@@ -7,7 +7,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, fmt, FORMAT_LABEL, type Coverage } from "@/lib/api";
 import { pageMeta } from "@/lib/site";
 
-export const revalidate = 3600;
+// Render on request rather than at build time (as the home page does): waiting for the API
+// to wake made builds time out. Its answer is still cached for an hour (lib/api.ts).
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMeta({
   title: "How the numbers work: sources, coverage and methods",

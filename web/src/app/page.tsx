@@ -14,7 +14,7 @@ import {
   api, displayName, fmt, type Format, type Gender, type SearchResult, type VenueSummary,
 } from "@/lib/api";
 import { ISSUES_URL, REPO_URL, SITE_SUMMARY } from "@/lib/agent-docs";
-import { jsonLd, pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
+import { jsonLd, pageMeta, SITE_ALT_NAMES, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   ...pageMeta({
@@ -106,6 +106,7 @@ export default async function Home() {
             "@type": "Organization",
             "@id": `${SITE_URL}/#org`,
             name: SITE_NAME,
+            alternateName: SITE_ALT_NAMES,
             url: `${SITE_URL}/`,
             logo: `${SITE_URL}/icons/icon-512.png`,
             description: SITE_SUMMARY,
@@ -116,6 +117,8 @@ export default async function Home() {
             "@type": "WebSite",
             "@id": `${SITE_URL}/#site`,
             name: SITE_NAME,
+            // Other ways people write the name, so a search for any of them finds the site.
+            alternateName: SITE_ALT_NAMES,
             url: `${SITE_URL}/`,
             publisher: { "@id": `${SITE_URL}/#org` },
             potentialAction: {

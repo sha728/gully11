@@ -1,17 +1,40 @@
 import type { NextConfig } from "next";
 
+// Hosts that serve a copy of the site and should stay out of search (regexes, matched
+// against the whole host name).
+const MIRROR_HOSTS = [".*\\.vercel\\.app", ".*\\.hostingersite\\.com"];
+
 const nextConfig: NextConfig = {
   // A production build can live next to the dev server's .next (NEXT_DIST_DIR=.next-prod).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // The home page points agents at its plain-text descriptions, and varies by Accept
   // because middleware.ts serves it as Markdown on request.
   async headers() {
+    return [
+      {
+        source: "/",
+        headers: [
+          { key: "Link", value: '</llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown"' },
+          { key: "Vary", value: "Accept" },
+        ],
+      },
+      // The same site also answers on Vercel (gully11-dev.vercel.app and preview builds)
+      // and on Hostinger's temporary address. Keep those copies out of search results so
+      // they never compete with whatifxi.com: only whatifxi.com gets indexed.
+      ...MIRROR_HOSTS.map((value) => ({
+        source: "/:path*",
+        has: [{ type: "host" as const, value }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      })),
+    ];
+  },
+  // One address per page: www.whatifxi.com sends visitors and crawlers to whatifxi.com.
+  async redirects() {
     return [{
-      source: "/",
-      headers: [
-        { key: "Link", value: '</llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown"' },
-        { key: "Vary", value: "Accept" },
-      ],
+      source: "/:path*",
+      has: [{ type: "host", value: "www.whatifxi.com" }],
+      destination: "https://whatifxi.com/:path*",
+      permanent: true,
     }];
   },
 };

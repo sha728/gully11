@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 
-/** Where the site lives. Set NEXT_PUBLIC_SITE_URL once the domain is live; on Vercel
- * the production address stands in until then, and localhost in development. */
+/** The one address search engines should list: whatifxi.com. Every production build
+ * points canonical tags, the sitemap and link previews here, including the Vercel copy
+ * (gully11-dev.vercel.app), so Google treats that copy as a mirror rather than a second
+ * site. NEXT_PUBLIC_SITE_URL overrides it; development uses localhost. */
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3001")
+  (process.env.NODE_ENV === "production" ? "https://whatifxi.com" : "http://localhost:3001")
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "What If XI";
+/** How else people type it: the wordmark reads "Whatif XI", the domain "whatifxi". */
+export const SITE_ALT_NAMES = ["Whatif XI", "WhatIfXI", "whatifxi.com"];
 
 const SHARE = { url: "/art/share.jpg", width: 1200, height: 630, alt: "What If XI: stumps and a ball under floodlights" };
 
